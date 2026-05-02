@@ -25,6 +25,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 public class AuthInterceptor {
     @Resource
     private UserService userService;
+
     @Around("@annotation(authCheck)")
     public Object authCheck(ProceedingJoinPoint joinPoint, AuthCheck authCheck) throws Throwable {
         //获取必须的权限
@@ -40,16 +41,16 @@ public class AuthInterceptor {
         HttpServletRequest request = ((ServletRequestAttributes) requestAttributes).getRequest();
         User loginUser = userService.getLoginUser(request);
         if (loginUser == null) {
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR,"用户未登录");
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "用户未登录");
         }
         UserRoleEnum userRoleEnum = UserRoleEnum.getEnumByValue(loginUser.getUserRole());
         //判断用户权限是否有权限
         if (userRoleEnum == null) {
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR,"用户无权限");
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "用户无权限");
         }
         //判断是否需要管理员权限
         if (UserRoleEnum.ADMIN.equals(mustRoleEnum) && !UserRoleEnum.ADMIN.equals(userRoleEnum)) {
-            throw new BusinessException(ErrorCode.NO_AUTH_ERROR,"用户权限不足");
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "用户权限不足");
         }
         //鉴权通过，放行
         return joinPoint.proceed();
