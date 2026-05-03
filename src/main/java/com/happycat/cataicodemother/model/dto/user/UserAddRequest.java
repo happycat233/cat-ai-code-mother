@@ -1,4 +1,4 @@
-package com.happycat.cataicodemother.model.dto;
+package com.happycat.cataicodemother.model.dto.user;
 
 import lombok.Data;
 

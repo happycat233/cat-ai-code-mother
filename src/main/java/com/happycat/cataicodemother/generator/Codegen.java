@@ -9,7 +9,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.util.Map;
 
 public class Codegen {
-    private static final String[] TABLES_NAME = {"user"};
+    private static final String[] TABLES_NAME = {"app"};
 
     public static void main(String[] args) {
         Dict dict = YamlUtil.loadByPath("application.yaml");

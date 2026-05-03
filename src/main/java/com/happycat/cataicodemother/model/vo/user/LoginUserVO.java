@@ -1,18 +1,21 @@
-package com.happycat.cataicodemother.model.vo;
+package com.happycat.cataicodemother.model.vo.user;
 
 import lombok.Data;
 
 import java.io.Serializable;
 import java.time.LocalDateTime;
 
+/**
+ * 登录用户信息(脱敏)
+ */
 @Data
-public class UserVO implements Serializable {
+public class LoginUserVO implements Serializable {
 
     /**
-     * id
+     * 用户 id
      */
     private Long id;
-    
+
     /**
      * 账号
      */
@@ -42,6 +45,11 @@ public class UserVO implements Serializable {
      * 创建时间
      */
     private LocalDateTime createTime;
+
+    /**
+     * 更新时间
+     */
+    private LocalDateTime updateTime;
 
     private static final long serialVersionUID = 1L;
 }

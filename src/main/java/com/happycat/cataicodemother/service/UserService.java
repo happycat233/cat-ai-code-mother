@@ -1,8 +1,8 @@
 package com.happycat.cataicodemother.service;
 
-import com.happycat.cataicodemother.model.dto.UserQueryRequest;
-import com.happycat.cataicodemother.model.vo.LoginUserVO;
-import com.happycat.cataicodemother.model.vo.UserVO;
+import com.happycat.cataicodemother.model.dto.user.UserQueryRequest;
+import com.happycat.cataicodemother.model.vo.user.LoginUserVO;
+import com.happycat.cataicodemother.model.vo.user.UserVO;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
 import com.happycat.cataicodemother.model.entity.User;
