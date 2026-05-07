@@ -44,6 +44,9 @@ application-dev.yml
 .env
 .env.*
 !.env.example
+# 前端环境变量（仅含 API 地址等非敏感配置，需要提交；本地覆盖请用 .env.local）
+!cat-ai-code-mother-frontend/.env.development
+!cat-ai-code-mother-frontend/.env.production
 # 临时目录与生成产物
 tmp
 tmp/
