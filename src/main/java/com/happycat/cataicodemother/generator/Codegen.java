@@ -12,11 +12,19 @@ public class Codegen {
     private static final String[] TABLES_NAME = {"app"};
 
     public static void main(String[] args) {
+        // 读取公共数据源配置
         Dict dict = YamlUtil.loadByPath("application.yaml");
-        Map<String,Object> datasourceConfig = dict.getByPath("spring.datasource");
+        Map<String, Object> datasourceConfig = dict.getByPath("spring.datasource");
         String url = String.valueOf(datasourceConfig.get("url"));
         String username = String.valueOf(datasourceConfig.get("username"));
-        String password = String.valueOf(datasourceConfig.get("password"));
+        // 密码在本地配置中（application-local.yaml 已加入 .gitignore，避免泄漏）
+        Dict localDict = YamlUtil.loadByPath("application-local.yaml");
+        Map<String, Object> localDatasource = localDict == null ? null : localDict.getByPath("spring.datasource");
+        if (localDatasource == null || localDatasource.get("password") == null) {
+            throw new IllegalStateException(
+                    "未找到数据库密码，请将 application-local.yaml.example 复制为 application-local.yaml 并填入密码");
+        }
+        String password = String.valueOf(localDatasource.get("password"));
         //配置数据源
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setJdbcUrl(url);

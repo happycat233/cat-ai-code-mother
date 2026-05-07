@@ -2,10 +2,16 @@ package com.happycat.cataicodemother.service.impl;
 
 import cn.hutool.core.bean.BeanUtil;
 import cn.hutool.core.collection.CollUtil;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.core.util.RandomUtil;
+import cn.hutool.core.util.StrUtil;
+import com.happycat.cataicodemother.core.AiCodeGeneratorFacade;
 import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
+import com.happycat.cataicodemother.exception.ThrowUtils;
 import com.happycat.cataicodemother.model.dto.app.AppQueryRequest;
 import com.happycat.cataicodemother.model.entity.User;
+import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
 import com.happycat.cataicodemother.model.vo.user.UserVO;
 import com.happycat.cataicodemother.service.UserService;
@@ -16,12 +22,17 @@ import com.happycat.cataicodemother.mapper.AppMapper;
 import com.happycat.cataicodemother.service.AppService;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import reactor.core.publisher.Flux;
 
+import java.io.File;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+
+import static com.happycat.cataicodemother.constant.AppConstant.*;
 
 /**
  * 应用 服务层实现。
@@ -33,6 +44,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private UserService userService;
+
+    @Resource
+    private AiCodeGeneratorFacade aiCodeGeneratorFacade;
 
     /**
      * 获取应用脱敏信息
@@ -114,6 +128,93 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
                 .eq("priority", priority)
                 .eq("userId", userId)
                 .orderBy(sortField, "ascend".equals(sortOrder));
+    }
+
+    /**
+     * 聊天生成代码
+     *
+     * @param appId        应用id
+     * @param message      用户提示词
+     * @param loggedInUser 登录用户
+     * @return 代码
+     */
+    @Override
+    public Flux<String> chatToGenCode(Long appId, String message, User loggedInUser) {
+        //参数校验
+        ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.PARAMS_ERROR, "应用 Id 不能为空");
+        ThrowUtils.throwIf(StrUtil.isBlank(message), ErrorCode.PARAMS_ERROR, "提示词不能为空");
+        ThrowUtils.throwIf(loggedInUser == null, ErrorCode.PARAMS_ERROR, "用户未登录");
+        //获取应用信息
+        App app = this.getById(appId);
+        if (app == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "应用不存在");
+        }
+        //校验用户权限
+        if (!app.getUserId().equals(loggedInUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "无权限");
+        }
+        //获取生成代码类型
+        CodeGenTypeEnum codeGenType = CodeGenTypeEnum.getEnumByValue(app.getCodeGenType());
+        if (codeGenType == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "不支持的生成类型：" + app.getCodeGenType());
+        }
+        //根据生成代码类型，生成代码
+        return aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenType, appId);
+    }
+
+    /**
+     * 部署应用
+     * @param appId 应用id
+     * @param loginUser 登录用户
+     * @return 部署路径
+     */
+    @Override
+    public String deployApp(Long appId, User loginUser) {
+        //参数校验
+        ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.PARAMS_ERROR, "应用 Id 不能为空");
+        ThrowUtils.throwIf(loginUser == null, ErrorCode.NOT_LOGIN_ERROR, "用户未登录");
+        //查询是否存在该应用
+        App app = this.getById(appId);
+        if (app == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND_ERROR, "应用不存在");
+        }
+        //校验用户权限（仅限本人部署自己的应用）
+        if (!app.getUserId().equals(loginUser.getId())) {
+            throw new BusinessException(ErrorCode.NO_AUTH_ERROR, "您无权限部署他人应用");
+        }
+        //查看app是否已部署
+        String deployKey = app.getDeployKey();
+        if (StrUtil.isBlank(deployKey)) {
+            //如果未部署生成deployKey
+            deployKey = RandomUtil.randomString(6);
+        }
+        //获取app类型，构建源文件地址
+        String codeGenType = app.getCodeGenType();
+        String sourceDirName = codeGenType + "_" + appId;
+        String sourceDirPath = CODE_OUTPUT_ROOT_DIR + File.separator + sourceDirName;
+        //校验是否存在该app
+        File sourceDir = new File(sourceDirPath);
+        if (!sourceDir.exists() || !sourceDir.isDirectory()) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "应用代码不存在，请先生成代码");
+        }
+        //部署（将代码从output中复制到deploy里）
+        String deployDirPath = CODE_DEPLOY_ROOT_DIR + File.separator + deployKey;
+        try {
+            FileUtil.copyContent(sourceDir, new File(deployDirPath), true);
+        }catch (Exception e) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "部署失败");
+        }
+        //更新deployKey
+        App updateApp = new App();
+        updateApp.setId(appId);
+        updateApp.setDeployKey(deployKey);
+        updateApp.setDeployedTime(LocalDateTime.now());
+        boolean updateResult = this.updateById(updateApp);
+        if (!updateResult) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "更新部署信息失败");
+        }
+        //返回部署路径
+        return String.format("%S/%S/", CODE_DEPLOY_HOST, deployKey);
     }
 
 }

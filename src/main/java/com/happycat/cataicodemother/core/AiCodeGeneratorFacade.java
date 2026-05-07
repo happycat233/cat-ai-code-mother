@@ -32,7 +32,7 @@ public class AiCodeGeneratorFacade {
      * @param codeGenTypeEnum 生成类型
      * @return 生成的文件
      */
-    public File generateAndSaveCode(String userMessage, CodeGenTypeEnum codeGenTypeEnum) {
+    public File generateAndSaveCode(String userMessage, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         if (codeGenTypeEnum == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "未选择生成类型");
         }
@@ -42,7 +42,7 @@ public class AiCodeGeneratorFacade {
             default -> throw new BusinessException(ErrorCode.SYSTEM_ERROR,
                     "不支持的生成类型：" + codeGenTypeEnum.getValue());
         };
-        return CodeFileSaverExecutor.executeSaver(codeResult, codeGenTypeEnum);
+        return CodeFileSaverExecutor.executeSaver(codeResult, codeGenTypeEnum, appId);
     }
 
     /**
@@ -52,7 +52,7 @@ public class AiCodeGeneratorFacade {
      * @param codeGenTypeEnum 生成类型
      * @return 生成的文件
      */
-    public Flux<String> generateAndSaveCodeStream(String userMessage, CodeGenTypeEnum codeGenTypeEnum) {
+    public Flux<String> generateAndSaveCodeStream(String userMessage, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         if (codeGenTypeEnum == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "未选择生成类型");
         }
@@ -62,10 +62,10 @@ public class AiCodeGeneratorFacade {
             default -> throw new BusinessException(ErrorCode.SYSTEM_ERROR,
                     "不支持的生成类型：" + codeGenTypeEnum.getValue());
         };
-        return processCodeStream(rawStream, codeGenTypeEnum);
+        return processCodeStream(rawStream, codeGenTypeEnum, appId);
     }
 
-    private Flux<String> processCodeStream(Flux<String> result, CodeGenTypeEnum codeGenTypeEnum) {
+    private Flux<String> processCodeStream(Flux<String> result, CodeGenTypeEnum codeGenTypeEnum, Long appId) {
         StringBuilder codeBuilder = new StringBuilder();
         // 动态拼接代码
         return result.doOnNext(codeBuilder::append).doOnComplete(() -> {
@@ -73,7 +73,7 @@ public class AiCodeGeneratorFacade {
                 String completeResult = codeBuilder.toString();
                 Object parserResult = CodeParserExecutor.executeParser(completeResult, codeGenTypeEnum);
                 // 保存到本地
-                File file = CodeFileSaverExecutor.executeSaver(parserResult, codeGenTypeEnum);
+                File file = CodeFileSaverExecutor.executeSaver(parserResult, codeGenTypeEnum, appId);
                 log.info("保存成功：{}", file.getPath());
             } catch (Exception e) {
                 log.error("保存 {} 类型代码失败", codeGenTypeEnum.getValue(), e);

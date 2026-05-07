@@ -10,8 +10,6 @@ import reactor.core.publisher.Flux;
 import java.io.File;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
-
 /**
  * @author 吴昊
  * @version 1.0
@@ -23,13 +21,13 @@ class AiCodeGeneratorFacadeTest {
 
     @Test
     void generateAndSaveCode() {
-        File file = aiCodeGeneratorFacade.generateAndSaveCode("生成一个用户个人主页，小于50行", CodeGenTypeEnum.HTML);
+        File file = aiCodeGeneratorFacade.generateAndSaveCode("生成一个用户个人主页，小于50行", CodeGenTypeEnum.HTML, 1L);
         Assertions.assertNotNull(file);
     }
 
     @Test
     void generateAndSaveCodeStream() {
-        Flux<String> codeStream= aiCodeGeneratorFacade.generateAndSaveCodeStream("生成一个用户个人主页，小于50行", CodeGenTypeEnum.HTML);
+        Flux<String> codeStream= aiCodeGeneratorFacade.generateAndSaveCodeStream("生成一个用户个人主页，小于50行", CodeGenTypeEnum.HTML, 1L);
         List<String> block = codeStream.collectList().block();
         Assertions.assertNotNull(block);
         Assertions.assertNotNull(codeStream);

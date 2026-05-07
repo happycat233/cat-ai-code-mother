@@ -1,7 +1,6 @@
 package com.happycat.cataicodemother.core.saver;
 
 import cn.hutool.core.io.FileUtil;
-import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.StrUtil;
 import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
@@ -9,6 +8,8 @@ import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
+
+import static com.happycat.cataicodemother.constant.AppConstant.CODE_OUTPUT_ROOT_DIR;
 
 
 /**
@@ -19,14 +20,14 @@ public abstract class CodeFileSaverTemplate<T> {
     /**
      * 代码文件保存根路径
      */
-    public static final String FILE_SAVE_ROOT_PATH = System.getProperty("user.dir") + "/tmp/code_output";
+    public static final String FILE_SAVE_ROOT_PATH = CODE_OUTPUT_ROOT_DIR;
 
-    public final File saveCode(T result) {
+    public final File saveCode(T result, Long appId) {
         //校验
         validateResult(result);
 
         //构建唯一存储路径
-        String baseDir = buildUniqueDir();
+        String baseDir = buildUniqueDir(appId);
 
         //保存
         saveFiles(baseDir, result);
@@ -41,9 +42,12 @@ public abstract class CodeFileSaverTemplate<T> {
      *
      * @return 唯一路径
      */
-    protected final String buildUniqueDir() {
+    protected final String buildUniqueDir(Long appId) {
+        if (appId == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "appId不能为空");
+        }
         String bizType = getBizType().getValue();
-        String uniqueDir = StrUtil.format("{}_{}", bizType, IdUtil.getSnowflakeNextIdStr());
+        String uniqueDir = StrUtil.format("{}_{}", bizType, appId);
         String dirPath = FILE_SAVE_ROOT_PATH + File.separator + uniqueDir;
         FileUtil.mkdir(dirPath);
         return dirPath;

@@ -33,6 +33,23 @@ build/
 .vscode/
 
 ### CUSTOM ###
+# 本地配置（含数据库密码、AI Key 等敏感信息，禁止提交）
 application-local.yaml
+application-local.yml
+application-prod.yaml
+application-prod.yml
+application-dev.yaml
+application-dev.yml
+# 环境变量文件
+.env
+.env.*
+!.env.example
+# 临时目录与生成产物
 tmp
+tmp/
+logs/
+*.log
+# 系统文件
+.DS_Store
+Thumbs.db
 

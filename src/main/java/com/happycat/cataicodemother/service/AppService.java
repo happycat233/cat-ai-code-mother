@@ -1,10 +1,12 @@
 package com.happycat.cataicodemother.service;
 
 import com.happycat.cataicodemother.model.dto.app.AppQueryRequest;
+import com.happycat.cataicodemother.model.entity.User;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
 import com.happycat.cataicodemother.model.entity.App;
+import reactor.core.publisher.Flux;
 
 import java.util.List;
 
@@ -34,4 +36,21 @@ public interface AppService extends IService<App> {
      * @return 查询条件
      */
     QueryWrapper getQueryWrapper(AppQueryRequest appQueryRequest);
+
+    /**
+     * 聊天生成代码
+     * @param appId 应用id
+     * @param message 用户提示词
+     * @param loggedInUser 登录用户
+     * @return 代码
+     */
+    Flux<String> chatToGenCode(Long appId, String message, User loggedInUser);
+
+    /**
+     * 部署应用
+     * @param appId 应用id
+     * @param loginUser 登录用户
+     * @return 部署路径
+     */
+    String deployApp(Long appId, User loginUser);
 }

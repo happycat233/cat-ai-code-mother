@@ -1,0 +1,28 @@
+# =====================================================================
+# 本地配置模板
+#
+# 使用方法：
+#   1. 复制本文件，重命名为 application-local.yaml
+#   2. 在 application-local.yaml 中填入你自己的真实配置
+#   3. application-local.yaml 已被 .gitignore 忽略，不会提交到 Git
+# =====================================================================
+spring:
+  # 数据源密码
+  datasource:
+    password: your-mysql-password
+
+# LangChain4j AI 模型配置（OpenAI 兼容协议，可换成 DeepSeek / 通义千问 / 智谱 GLM 等）
+langchain4j:
+  open-ai:
+    chat-model:
+      base-url: https://api.openai.com/v1
+      api-key: your-api-key-here
+      model-name: gpt-4o-mini
+      log-requests: true
+      log-responses: true
+    streaming-chat-model:
+      base-url: https://api.openai.com/v1
+      api-key: your-api-key-here
+      model-name: gpt-4o-mini
+      log-requests: true
+      log-responses: true
