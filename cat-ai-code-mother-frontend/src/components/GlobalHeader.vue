@@ -22,7 +22,25 @@
       <!-- 右侧：用户操作区域 -->
       <a-col>
         <div class="user-login-status">
-          <a-button type="primary" href="/user/login">登录</a-button>
+          <div v-if="loginUserStore.loginUser.id">
+            <a-dropdown>
+              <a-space class="user-info">
+                <a-avatar :src="loginUserStore.loginUser.userAvatar" />
+                <span>{{ loginUserStore.loginUser.userName ?? '无名' }}</span>
+              </a-space>
+              <template #overlay>
+                <a-menu>
+                  <a-menu-item @click="doLogout">
+                    <LogoutOutlined />
+                    退出登录
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+          </div>
+          <div v-else>
+            <a-button type="primary" href="/user/login">登录</a-button>
+          </div>
         </div>
       </a-col>
     </a-row>
@@ -32,10 +50,19 @@
 <script setup lang="ts">
 import { computed, h, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import type { MenuProps } from 'ant-design-vue'
-import { HomeOutlined, RobotOutlined, GithubOutlined } from '@ant-design/icons-vue'
+import { type MenuProps, message } from 'ant-design-vue'
+import { useLoginUserStore } from '@/stores/loginUser'
+import { userLogout } from '@/api/userController'
+import {
+  HomeOutlined,
+  RobotOutlined,
+  GithubOutlined,
+  LogoutOutlined,
+} from '@ant-design/icons-vue'
 
+const loginUserStore = useLoginUserStore()
 const router = useRouter()
+
 // 当前选中菜单
 const selectedKeys = ref<string[]>(['/'])
 // 监听路由变化，更新当前选中菜单
@@ -52,6 +79,11 @@ const originItems = [
     title: '主页',
   },
   {
+    key: '/admin/userManage',
+    label: '用户管理',
+    title: '用户管理',
+  },
+  {
     key: 'github',
     icon: () => h(GithubOutlined),
     label: h('a', { href: 'https://github.com/happycat233', target: '_blank' }, 'GitHub'),
@@ -59,16 +91,43 @@ const originItems = [
   },
 ]
 
-// 展示在菜单的路由数组
-const menuItems = computed<MenuProps['items']>(() => originItems)
+// 过滤菜单项（管理员菜单仅 admin 可见）
+const filterMenus = (menus = [] as MenuProps['items']) => {
+  return menus?.filter((menu) => {
+    const menuKey = menu?.key as string
+    if (menuKey?.startsWith('/admin')) {
+      const loginUser = loginUserStore.loginUser
+      if (!loginUser || loginUser.userRole !== 'admin') {
+        return false
+      }
+    }
+    return true
+  })
+}
+
+// 实际展示的菜单
+const menuItems = computed<MenuProps['items']>(() => filterMenus(originItems))
 
 // 处理菜单点击
 const handleMenuClick: MenuProps['onClick'] = (e) => {
   const key = e.key as string
   selectedKeys.value = [key]
-  // 跳转到对应页面
   if (key.startsWith('/')) {
     router.push(key)
+  }
+}
+
+// 退出登录
+const doLogout = async () => {
+  const res = await userLogout()
+  if (res.data.code === 0) {
+    loginUserStore.setLoginUser({
+      userName: '未登录',
+    })
+    message.success('退出登录成功')
+    await router.push('/user/login')
+  } else {
+    message.error('退出登录失败，' + res.data.message)
   }
 }
 </script>
@@ -97,6 +156,11 @@ const handleMenuClick: MenuProps['onClick'] = (e) => {
   font-weight: 600;
   color: #202123;
   letter-spacing: -0.2px;
+}
+
+.user-info {
+  cursor: pointer;
+  color: #202123;
 }
 
 .ant-menu-horizontal {
