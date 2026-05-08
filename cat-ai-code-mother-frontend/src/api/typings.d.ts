@@ -10,6 +10,10 @@ declare namespace API {
     priority?: number
   }
 
+  type AppDeployRequest = {
+    appId?: number
+  }
+
   type AppQueryRequest = {
     pageNum?: number
     pageSize?: number
@@ -81,6 +85,12 @@ declare namespace API {
     message?: string
   }
 
+  type BaseResponseString = {
+    code?: number
+    data?: string
+    message?: string
+  }
+
   type BaseResponseUser = {
     code?: number
     data?: User
@@ -140,6 +150,10 @@ declare namespace API {
     totalPage?: number
     totalRow?: number
     optimizeCountQuery?: boolean
+  }
+
+  type serveStaticResourceParams = {
+    deployKey: string
   }
 
   type User = {

@@ -9,7 +9,7 @@ import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 /**
  * 多文件代码保存器
  *
- * @author yupi
+ * @author <a href="https://github.com/happycat233">happycat233</a>
  */
 public class MultiFileCodeFileSaverTemplate extends CodeFileSaverTemplate<MultiFileCodeResult> {
 

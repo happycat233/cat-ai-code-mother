@@ -3,7 +3,7 @@ package com.happycat.cataicodemother.core.parser;
 /**
  * 代码解析器策略接口
  * 
- * @author yupi
+ * @author <a href="https://github.com/happycat233">happycat233</a>
  */
 public interface CodeParser<T> {
 

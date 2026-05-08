@@ -83,6 +83,18 @@ export async function deleteApp(body: API.DeleteRequest, options?: { [key: strin
   })
 }
 
+/** 部署应用（生成可访问的静态站点 URL）POST /app/deploy */
+export async function deployApp(body: API.AppDeployRequest, options?: { [key: string]: any }) {
+  return request<API.BaseResponseString>('/app/deploy', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    data: body,
+    ...(options || {}),
+  })
+}
+
 /** 根据 id 获取应用详情 GET /app/get/vo */
 export async function getAppVoById(
   params: API.getAppVOByIdParams,

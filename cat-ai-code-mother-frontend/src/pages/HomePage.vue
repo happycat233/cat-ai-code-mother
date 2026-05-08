@@ -5,6 +5,7 @@ import { message } from 'ant-design-vue'
 import { ArrowUpOutlined } from '@ant-design/icons-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { addApp, listMyAppVoByPage, listGoodAppVoByPage } from '@/api/appController'
+import { getDeployUrl } from '@/config/env'
 import AppCard from '@/components/AppCard.vue'
 
 const router = useRouter()
@@ -54,9 +55,9 @@ const createApp = async () => {
     })
     if (res.data.code === 0 && res.data.data) {
       message.success('应用创建成功')
-      // 第 4 步暂时跳到编辑页（SSE 对话页将在第 5 步上线）
+      // 跳到对话页并带上 init=1 标记，由 AppChatPage 触发一次自动 SSE 生成
       const appId = String(res.data.data)
-      await router.push(`/app/edit/${appId}`)
+      await router.push(`/app/chat/${appId}?init=1`)
     } else {
       message.error('创建失败：' + res.data.message)
     }
@@ -114,9 +115,12 @@ const viewEdit = (appId: string | number | undefined) => {
   }
 }
 
-// 卡片「查看作品」按钮：第 5 步将打开部署后的站点
-const viewWork = (_app: API.AppVO) => {
-  message.info('应用部署能力将在下一步上线')
+// 查看作品：用部署后的 deployKey 拼访问地址并在新窗口打开
+const viewWork = (app: API.AppVO) => {
+  if (app.deployKey) {
+    const url = getDeployUrl(app.deployKey)
+    window.open(url, '_blank')
+  }
 }
 
 onMounted(() => {

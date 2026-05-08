@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 /**
  * HTML 单文件代码解析器
  *
- * @author yupi
+ * @author <a href="https://github.com/happycat233">happycat233</a>
  */
 public class HtmlCodeParser implements CodeParser<HtmlCodeResult> {
 

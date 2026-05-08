@@ -80,6 +80,7 @@
                 保存修改
               </a-button>
               <a-button @click="resetForm">重置</a-button>
+              <a-button type="link" @click="goToChat">进入对话</a-button>
             </a-space>
           </a-form-item>
         </a-form>
@@ -103,6 +104,11 @@
           <a-descriptions-item label="部署时间">
             {{ appInfo?.deployedTime ? formatTime(appInfo.deployedTime) : '未部署' }}
           </a-descriptions-item>
+          <a-descriptions-item label="访问链接">
+            <a-button v-if="appInfo?.id" type="link" @click="openPreview" size="small">
+              查看预览
+            </a-button>
+          </a-descriptions-item>
         </a-descriptions>
       </a-card>
     </div>
@@ -117,6 +123,7 @@ import { useLoginUserStore } from '@/stores/loginUser'
 import { getAppVoById, updateApp, updateAppByAdmin } from '@/api/appController'
 import { formatCodeGenType } from '@/utils/codeGenTypes'
 import { formatTime } from '@/utils/time'
+import { getStaticPreviewUrl } from '@/config/env'
 import UserInfo from '@/components/UserInfo.vue'
 import type { FormInstance } from 'ant-design-vue'
 
@@ -242,6 +249,21 @@ const resetForm = () => {
     formData.priority = appInfo.value.priority || 0
   }
   formRef.value?.clearValidate()
+}
+
+// 跳到对话生成页面（不带 init 标记，避免重复触发自动生成）
+const goToChat = () => {
+  if (appInfo.value?.id) {
+    router.push(`/app/chat/${appInfo.value.id}`)
+  }
+}
+
+// 在新窗口打开当前应用的实时预览
+const openPreview = () => {
+  if (appInfo.value?.codeGenType && appInfo.value?.id) {
+    const url = getStaticPreviewUrl(appInfo.value.codeGenType, String(appInfo.value.id))
+    window.open(url, '_blank')
+  }
 }
 
 onMounted(() => {
