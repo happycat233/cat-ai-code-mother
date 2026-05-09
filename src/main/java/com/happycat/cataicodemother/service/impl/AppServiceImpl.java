@@ -11,20 +11,25 @@ import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.exception.ThrowUtils;
 import com.happycat.cataicodemother.model.dto.app.AppQueryRequest;
 import com.happycat.cataicodemother.model.entity.User;
+import com.happycat.cataicodemother.model.enums.ChatHistoryMessageTypeEnum;
 import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
 import com.happycat.cataicodemother.model.vo.user.UserVO;
+import com.happycat.cataicodemother.service.ChatHistoryService;
 import com.happycat.cataicodemother.service.UserService;
 import com.mybatisflex.core.query.QueryWrapper;
+import com.mybatisflex.core.util.SqlUtil;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import com.happycat.cataicodemother.model.entity.App;
 import com.happycat.cataicodemother.mapper.AppMapper;
 import com.happycat.cataicodemother.service.AppService;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
 import java.io.File;
+import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -39,6 +44,7 @@ import static com.happycat.cataicodemother.constant.AppConstant.*;
  *
  * @author <a href="https://github.com/happycat233">程序员happycat</a>
  */
+@Slf4j
 @Service
 public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppService {
 
@@ -47,6 +53,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private AiCodeGeneratorFacade aiCodeGeneratorFacade;
+
+    @Resource
+    private ChatHistoryService chatHistoryService;
 
     /**
      * 获取应用脱敏信息
@@ -158,13 +167,26 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         if (codeGenType == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "不支持的生成类型：" + app.getCodeGenType());
         }
+        //保存用户对话历史信息
+        chatHistoryService.saveChatHistory(appId, message, ChatHistoryMessageTypeEnum.USER.getValue(), loggedInUser.getId());
         //根据生成代码类型，生成代码
-        return aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenType, appId);
+        Flux<String> content = aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenType, appId);
+        StringBuilder contentBuilder = new StringBuilder();
+        return content.doOnNext(contentBuilder::append).doOnComplete(() -> {
+            //保存ai生成历史记录
+            String aiMessage = contentBuilder.toString();
+            chatHistoryService.saveChatHistory(appId, aiMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loggedInUser.getId());
+        }).doOnError(error -> {
+            //生成失败，保存失败原因
+            String errorMessage = "AI生成失败" + error.getMessage();
+            chatHistoryService.saveChatHistory(appId, errorMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loggedInUser.getId());
+        });
     }
 
     /**
      * 部署应用
-     * @param appId 应用id
+     *
+     * @param appId     应用id
      * @param loginUser 登录用户
      * @return 部署路径
      */
@@ -201,7 +223,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         String deployDirPath = CODE_DEPLOY_ROOT_DIR + File.separator + deployKey;
         try {
             FileUtil.copyContent(sourceDir, new File(deployDirPath), true);
-        }catch (Exception e) {
+        } catch (Exception e) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "部署失败");
         }
         //更新deployKey
@@ -217,4 +239,24 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         return String.format("%S/%S/", CODE_DEPLOY_HOST, deployKey);
     }
 
+    /**
+     * 删除应用，并关联删除对话历史
+     *
+     * @param id 应用id
+     * @return 删除结果
+     */
+    @Override
+    public boolean removeById(Serializable id) {
+        //校验参数
+        ThrowUtils.throwIf(id == null, ErrorCode.PARAMS_ERROR, "应用 Id 不能为空");
+        long appId = Long.parseLong(id.toString());
+        ThrowUtils.throwIf(appId <= 0, ErrorCode.PARAMS_ERROR, "应用 Id 不合法");
+        //删除关联历史对话
+        try {
+            chatHistoryService.deleteByAppId(appId);
+        } catch (Exception e) {
+            log.warn("删除应用 {} 对话历史失败", appId);
+        }
+        return super.removeById(appId);
+    }
 }

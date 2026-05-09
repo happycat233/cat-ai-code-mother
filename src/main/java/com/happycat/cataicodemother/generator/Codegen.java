@@ -9,7 +9,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.util.Map;
 
 public class Codegen {
-    private static final String[] TABLES_NAME = {"app"};
+    private static final String[] TABLES_NAME = {"chat_history"};
 
     public static void main(String[] args) {
         // 读取公共数据源配置
