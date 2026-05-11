@@ -30,6 +30,12 @@
       <div class="chat-section">
         <!-- 消息列表 -->
         <div class="messages-container" ref="messagesContainer">
+          <!-- 加载更多历史消息 -->
+          <div v-if="hasMoreHistory" class="load-more-container">
+            <a-button type="link" @click="loadMoreHistory" :loading="loadingHistory" size="small">
+              加载更多历史消息
+            </a-button>
+          </div>
           <div v-for="(msg, index) in messages" :key="index" class="message-item">
             <div v-if="msg.type === 'user'" class="user-message">
               <div class="message-content">{{ msg.content }}</div>
@@ -208,6 +214,7 @@ import {
   deployApp as deployAppApi,
   deleteApp as deleteAppApi,
 } from '@/api/appController'
+import { listAppChatHistory } from '@/api/chatHistoryController'
 import { CodeGenTypeEnum, formatCodeGenType } from '@/utils/codeGenTypes'
 import request from '@/request'
 
@@ -247,6 +254,12 @@ const userInput = ref('')
 const isGenerating = ref(false)
 const messagesContainer = ref<HTMLElement>()
 
+// 对话历史：游标分页 + 顶部加载更多
+const loadingHistory = ref(false)
+const hasMoreHistory = ref(false)
+const lastCreateTime = ref<string>()
+const historyLoaded = ref(false)
+
 // 预览相关
 const previewUrl = ref('')
 const previewReady = ref(false)
@@ -281,6 +294,53 @@ const showAppDetail = () => {
   appDetailVisible.value = true
 }
 
+// 加载对话历史
+const loadChatHistory = async (isLoadMore = false) => {
+  if (!appId.value || loadingHistory.value) return
+  loadingHistory.value = true
+  try {
+    const params: API.listAppChatHistoryParams = {
+      appId: appId.value,
+      pageSize: 10,
+    }
+    if (isLoadMore && lastCreateTime.value) {
+      params.lastCreateTime = lastCreateTime.value
+    }
+    const res = await listAppChatHistory(params)
+    if (res.data.code === 0 && res.data.data) {
+      const chatHistories = res.data.data.records || []
+      if (chatHistories.length > 0) {
+        const historyMessages: ChatMessage[] = chatHistories
+          .map((chat) => ({
+            type: (chat.messageType === 'user' ? 'user' : 'ai') as 'user' | 'ai',
+            content: chat.message || '',
+            createTime: chat.createTime,
+          }))
+          .reverse()
+        if (isLoadMore) {
+          messages.value.unshift(...historyMessages)
+        } else {
+          messages.value = historyMessages
+        }
+        lastCreateTime.value = chatHistories[chatHistories.length - 1]?.createTime
+        hasMoreHistory.value = chatHistories.length === 10
+      } else {
+        hasMoreHistory.value = false
+      }
+      historyLoaded.value = true
+    }
+  } catch (error) {
+    console.error('加载对话历史失败：', error)
+    message.error('加载对话历史失败')
+  } finally {
+    loadingHistory.value = false
+  }
+}
+
+const loadMoreHistory = async () => {
+  await loadChatHistory(true)
+}
+
 // 拉取应用基础信息
 const fetchAppInfo = async () => {
   const id = route.params.id as string
@@ -297,20 +357,17 @@ const fetchAppInfo = async () => {
     if (res.data.code === 0 && res.data.data) {
       appInfo.value = res.data.data
 
-      // 默认尝试加载预览（已生成过代码的应用会显示，未生成的 iframe 会拿到 404 后空白）
-      updatePreview()
-
-      // TODO: 等后端 chatHistoryController 上线后，改为「加载历史 → 历史为空才自动发起初始 prompt」
-      //       第 5 步先用 URL query (?init=1) 作为临时触发标记，由 HomePage 创建应用时透传
-      const shouldAutoStart =
-        route.query.init === '1' &&
+      await loadChatHistory()
+      if (messages.value.length >= 2) {
+        updatePreview()
+      }
+      if (
+        appInfo.value.initPrompt &&
         isOwner.value &&
-        !!appInfo.value.initPrompt &&
-        messages.value.length === 0
-      if (shouldAutoStart) {
-        // 立即清掉 query，避免刷新页面/路由前进后退时重复发起
-        await router.replace({ path: route.path })
-        await sendInitialMessage(appInfo.value.initPrompt!)
+        messages.value.length === 0 &&
+        historyLoaded.value
+      ) {
+        await sendInitialMessage(appInfo.value.initPrompt)
       }
     } else {
       message.error('获取应用信息失败')
@@ -323,7 +380,7 @@ const fetchAppInfo = async () => {
   }
 }
 
-// 自动发起初始 prompt（仅由 ?init=1 触发，不走输入框）
+// 自动发起初始 prompt：由 fetchAppInfo 在历史为空且存在 initPrompt 时触发
 const sendInitialMessage = async (prompt: string) => {
   messages.value.push({
     type: 'user',
@@ -754,6 +811,13 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   color: #6e6e80;
+}
+
+/* 加载更多历史消息 */
+.load-more-container {
+  text-align: center;
+  padding: 8px 0;
+  margin-bottom: 16px;
 }
 
 /* 输入区 */
