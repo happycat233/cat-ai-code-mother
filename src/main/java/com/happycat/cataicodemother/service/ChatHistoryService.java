@@ -6,6 +6,7 @@ import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
 import com.happycat.cataicodemother.model.entity.ChatHistory;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 
 import java.time.LocalDateTime;
 
@@ -51,4 +52,13 @@ public interface ChatHistoryService extends IService<ChatHistory> {
      * @return 查询包装器
      */
     QueryWrapper getQueryWrapper(ChatHistoryQueryRequest chatHistoryQueryRequest);
+
+    /**
+     * 加载历史对话到redis中
+     * @param appId appId
+     * @param chatMemory chatMemory
+     * @param maxCount 最大加载数
+     * @return 加载的条数
+     */
+    int loadChatHistoryToMemory (Long appId, MessageWindowChatMemory chatMemory, int maxCount);
 }

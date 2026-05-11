@@ -1,6 +1,7 @@
 package com.happycat.cataicodemother.core;
 
 import com.happycat.cataicodemother.ai.AiCodeGeneratorService;
+import com.happycat.cataicodemother.ai.AiCodeGeneratorServiceFactory;
 import com.happycat.cataicodemother.core.parser.CodeParserExecutor;
 import com.happycat.cataicodemother.core.saver.CodeFileSaverExecutor;
 import com.happycat.cataicodemother.exception.BusinessException;
@@ -23,7 +24,7 @@ import java.io.File;
 @Service
 public class AiCodeGeneratorFacade {
     @Resource
-    private AiCodeGeneratorService aiCodeGeneratorService;
+    private AiCodeGeneratorServiceFactory aiCodeGeneratorServiceFactory;
 
     /**
      * 根据用户输入生成代码并保存到本地
@@ -36,6 +37,8 @@ public class AiCodeGeneratorFacade {
         if (codeGenTypeEnum == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "未选择生成类型");
         }
+        //根据appId获取aiCodeGeneratorService
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
         Object codeResult = switch (codeGenTypeEnum) {
             case HTML -> aiCodeGeneratorService.generateHtmlCode(userMessage);
             case MULTI_FILE -> aiCodeGeneratorService.generateMultiFileCode(userMessage);
@@ -56,6 +59,8 @@ public class AiCodeGeneratorFacade {
         if (codeGenTypeEnum == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "未选择生成类型");
         }
+        //根据appId获取aiCodeGeneratorService
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
         Flux<String> rawStream = switch (codeGenTypeEnum) {
             case HTML -> aiCodeGeneratorService.generateHtmlCodeStream(userMessage);
             case MULTI_FILE -> aiCodeGeneratorService.generateMultiFileCodeStream(userMessage);

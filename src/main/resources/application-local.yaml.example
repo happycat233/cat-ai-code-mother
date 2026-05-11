@@ -10,6 +10,11 @@ spring:
   # 数据源密码
   datasource:
     password: your-mysql-password
+  # Redis（对话记忆等）
+  data:
+    redis:
+      password: your-redis-password
+
 
 # LangChain4j AI 模型配置（OpenAI 兼容协议，可换成 DeepSeek / 通义千问 / 智谱 GLM 等）
 langchain4j:

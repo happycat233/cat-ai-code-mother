@@ -10,6 +10,11 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     url: jdbc:mysql://localhost:3306/cat_ai_code_mother
     username: root
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      ttl: 3600
 server:
   port: 8123
   servlet:
@@ -24,3 +29,4 @@ knife4j:
   enable: true
   setting:
     language: zh_cn
+

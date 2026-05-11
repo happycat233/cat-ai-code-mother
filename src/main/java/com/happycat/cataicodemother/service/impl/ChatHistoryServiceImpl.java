@@ -15,11 +15,16 @@ import com.mybatisflex.spring.service.impl.ServiceImpl;
 import com.happycat.cataicodemother.model.entity.ChatHistory;
 import com.happycat.cataicodemother.mapper.ChatHistoryMapper;
 import com.happycat.cataicodemother.service.ChatHistoryService;
+import dev.langchain4j.data.message.AiMessage;
+import dev.langchain4j.data.message.UserMessage;
+import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 对话历史 服务层实现。
@@ -27,6 +32,7 @@ import java.time.LocalDateTime;
  * @author <a href="https://github.com/happycat233">程序员happycat</a>
  */
 @Service
+@Slf4j
 public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatHistory> implements ChatHistoryService {
 
     @Resource
@@ -137,6 +143,45 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
             queryWrapper.orderBy("createTime", false);
         }
         return queryWrapper;
+    }
+    @Override
+    public int loadChatHistoryToMemory(Long appId, MessageWindowChatMemory chatMemory, int maxCount) {
+        try{
+            //参数校验
+            ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.PARAMS_ERROR, "appId不能为空");
+            ThrowUtils.throwIf(chatMemory == null, ErrorCode.SYSTEM_ERROR, "chatMemory不能为空");
+
+            //查询数据
+            QueryWrapper queryWrapper = QueryWrapper.create()
+                    .eq("appId", appId)
+                    .orderBy("createTime", false)
+                    .limit(1, maxCount);
+            List<ChatHistory> chatHistoryList = this.list(queryWrapper);
+            if (chatHistoryList.isEmpty()) {
+                log.info("loadChatHistoryToMemory: appId:{}, no chat history found", appId);
+                return 0;
+            }
+            //反转顺序
+            chatHistoryList = chatHistoryList.reversed();
+            // 按时间顺序添加到记忆中
+            int loadedCount = 0;
+            // 先清理历史缓存，防止重复加载
+            chatMemory.clear();
+            for (ChatHistory history : chatHistoryList) {
+                if (ChatHistoryMessageTypeEnum.USER.getValue().equals(history.getMessageType())) {
+                    chatMemory.add(UserMessage.from(history.getMessage()));
+                    loadedCount++;
+                } else if (ChatHistoryMessageTypeEnum.AI.getValue().equals(history.getMessageType())) {
+                    chatMemory.add(AiMessage.from(history.getMessage()));
+                    loadedCount++;
+                }
+            }
+            log.info("成功为 appId: {} 加载了 {} 条历史对话", appId, loadedCount);
+            return loadedCount;
+        }catch (Exception e){
+            log.error("loadChatHistoryToMemory error: appId:{}, cause:{}",appId, e.getMessage());
+            return 0;
+        }
     }
 
 }
