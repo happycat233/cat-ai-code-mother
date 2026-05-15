@@ -51,6 +51,13 @@ public class AiCodeGeneratorServiceFactory {
     }
 
     private AiCodeGeneratorService createAiCodeGeneratorService(Long appId) {
+        //appId为0时，不使用聊天记忆（专用于历史记录压缩）
+        if (appId == 0) {
+            return AiServices.builder(AiCodeGeneratorService.class)
+                    .chatModel(chatModel)
+                    .streamingChatModel(streamingChatModel)
+                    .build();
+        }
         MessageWindowChatMemory  chatMemory= MessageWindowChatMemory.builder()
                 .id(appId)
                 .chatMemoryStore(redisChatMemoryStore)
@@ -64,6 +71,9 @@ public class AiCodeGeneratorServiceFactory {
                 .build();
     }
 
+    public void removeAiCodeGeneratorService(Long appId) {
+        serviceCache.invalidate(appId);
+    }
 
     @Bean
     public AiCodeGeneratorService aiCodeGeneratorService() {

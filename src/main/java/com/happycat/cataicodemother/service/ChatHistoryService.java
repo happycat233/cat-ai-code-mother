@@ -61,4 +61,10 @@ public interface ChatHistoryService extends IService<ChatHistory> {
      * @return 加载的条数
      */
     int loadChatHistoryToMemory (Long appId, MessageWindowChatMemory chatMemory, int maxCount);
+
+    /**
+     * 压缩聊天历史
+     * @param appId appId
+     */
+    void compressChatHistory(Long appId);
 }

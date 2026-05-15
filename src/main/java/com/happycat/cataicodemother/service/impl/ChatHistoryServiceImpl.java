@@ -1,13 +1,18 @@
 package com.happycat.cataicodemother.service.impl;
 
 import cn.hutool.core.util.StrUtil;
+import com.happycat.cataicodemother.ai.AiCodeGeneratorService;
+import com.happycat.cataicodemother.ai.AiCodeGeneratorServiceFactory;
+import com.happycat.cataicodemother.ai.model.CompressedCodeResult;
 import com.happycat.cataicodemother.constant.UserConstant;
+import com.happycat.cataicodemother.core.parser.CodeParserExecutor;
 import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.exception.ThrowUtils;
 import com.happycat.cataicodemother.model.dto.chatHistory.ChatHistoryQueryRequest;
 import com.happycat.cataicodemother.model.entity.App;
 import com.happycat.cataicodemother.model.entity.User;
 import com.happycat.cataicodemother.model.enums.ChatHistoryMessageTypeEnum;
+import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 import com.happycat.cataicodemother.service.AppService;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
@@ -20,11 +25,16 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.stream.Collectors;
 
 /**
  * 对话历史 服务层实现。
@@ -38,6 +48,14 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     @Resource
     @Lazy
     private AppService appService;
+
+    @Resource
+    @Lazy
+    private AiCodeGeneratorServiceFactory aiCodeGeneratorServiceFactory;
+
+    @Resource
+    @Qualifier("chatCompressExecutor")
+    private Executor chatCompressExecutor;
 
     @Override
     public boolean saveChatHistory(Long appId, String message, String messageType, Long userId) {
@@ -181,6 +199,74 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
         }catch (Exception e){
             log.error("loadChatHistoryToMemory error: appId:{}, cause:{}",appId, e.getMessage());
             return 0;
+        }
+    }
+
+    @Override
+    public void compressChatHistory(Long appId) {
+        ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.SYSTEM_ERROR, "appId异常");
+        CompletableFuture.runAsync(() -> compressChatHistoryBlocking(appId), chatCompressExecutor)
+                .whenComplete((r, ex) -> {
+                    if (ex != null) {
+                        log.error("compressChatHistory 异步任务异常, appId={}", appId, ex);
+                    }
+                });
+    }
+
+    /**
+     * 在专用线程池中执行：拉取最早 10 条 → 阻塞消费压缩模型流式输出 → 解析 → 删旧写新 → 失效 Redis 侧服务缓存。
+     */
+    private void compressChatHistoryBlocking(Long appId) {
+        try {
+            App app = appService.getById(appId);
+            if (app == null) {
+                log.warn("compressChatHistory: 应用不存在 appId={}", appId);
+                return;
+            }
+            Long ownerUserId = app.getUserId();
+            if (ownerUserId == null || ownerUserId < 0) {
+                log.warn("compressChatHistory: 应用缺少合法 userId appId={}", appId);
+                return;
+            }
+            QueryWrapper queryWrapper = QueryWrapper.create()
+                    .eq("appId", appId)
+                    .orderBy("createTime", true);
+            Page<ChatHistory> page = this.page(Page.of(1, 10), queryWrapper);
+            List<ChatHistory> chatHistoryList = page.getRecords();
+            if (chatHistoryList.size() < 10) {
+                log.warn("compressChatHistory: 聊天记录不足10条，跳过压缩 appId={}, actual={}", appId, chatHistoryList.size());
+                return;
+            }
+            String chatHistories = chatHistoryList.stream().map(chatHistory ->
+                            chatHistory.getMessageType() + ":" + chatHistory.getMessage())
+                    .collect(Collectors.joining("\n"));
+            AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(0L);
+            List<String> chunks = aiCodeGeneratorService.generateCompressCode(chatHistories)
+                    .collectList()
+                    .block(Duration.ofMinutes(10));
+            String aiMessage = chunks == null ? "" : String.join("", chunks);
+            if (StrUtil.isBlank(aiMessage)) {
+                log.warn("compressChatHistory: 模型输出为空 appId={}", appId);
+                return;
+            }
+            CompressedCodeResult parsed = (CompressedCodeResult) CodeParserExecutor.executeParser(aiMessage, CodeGenTypeEnum.COMPRESS);
+            if (parsed == null || StrUtil.isBlank(parsed.getUserSummary()) || StrUtil.isBlank(parsed.getAiSummary())) {
+                log.warn("compressChatHistory: 解析结果不完整 appId={}", appId);
+                return;
+            }
+            for (ChatHistory chatHistory : chatHistoryList) {
+                this.removeById(chatHistory.getId());
+            }
+            saveChatHistory(appId, parsed.getUserSummary(), ChatHistoryMessageTypeEnum.USER.getValue(), ownerUserId);
+            saveChatHistory(appId, parsed.getAiSummary(), ChatHistoryMessageTypeEnum.AI.getValue(), ownerUserId);
+            aiCodeGeneratorServiceFactory.removeAiCodeGeneratorService(appId);
+            //更新数据库
+            app = appService.getById(appId);
+            app.setChatGround(app.getChatGround() - 4);
+            appService.updateById(app);
+            log.info("compressChatHistory: 完成 appId={}", appId);
+        } catch (Exception e) {
+            log.error("compressChatHistory: 执行失败 appId={}", appId, e);
         }
     }
 

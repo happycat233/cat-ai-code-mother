@@ -106,4 +106,10 @@ public class App implements Serializable {
     @Column(value = "isDelete", isLogicDelete = true)
     private Integer isDelete;
 
+    /**
+     * 历史对话次数
+     */
+    @Column("chatGround")
+    private Integer chatGround;
+
 }

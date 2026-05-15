@@ -1,7 +1,9 @@
 package com.happycat.cataicodemother.core;
 
+import com.happycat.cataicodemother.ai.model.CompressedCodeResult;
 import com.happycat.cataicodemother.ai.model.HtmlCodeResult;
 import com.happycat.cataicodemother.ai.model.MultiFileCodeResult;
+import com.happycat.cataicodemother.core.parser.CompressedCodeParser;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
@@ -65,5 +67,22 @@ class CodeParserTest {
         Assertions.assertNotNull(result.getHtmlCode());
         Assertions.assertNotNull(result.getCssCode());
         Assertions.assertNotNull(result.getJsCode());
+    }
+
+    @Test
+    void parseCompressedCode() {
+        String codeContent = """
+                ```user
+                用户侧摘要：需要做登录页；技术栈 Vue3。
+                ```
+
+                ```ai
+                助手侧摘要：已给出组件结构，待接入接口。
+                ```
+                """;
+        CompressedCodeResult result = new CompressedCodeParser().parseCode(codeContent);
+        Assertions.assertNotNull(result);
+        Assertions.assertEquals("用户侧摘要：需要做登录页；技术栈 Vue3。", result.getUserSummary());
+        Assertions.assertEquals("助手侧摘要：已给出组件结构，待接入接口。", result.getAiSummary());
     }
 }

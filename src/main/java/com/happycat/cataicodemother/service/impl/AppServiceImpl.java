@@ -18,7 +18,6 @@ import com.happycat.cataicodemother.model.vo.user.UserVO;
 import com.happycat.cataicodemother.service.ChatHistoryService;
 import com.happycat.cataicodemother.service.UserService;
 import com.mybatisflex.core.query.QueryWrapper;
-import com.mybatisflex.core.util.SqlUtil;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import com.happycat.cataicodemother.model.entity.App;
 import com.happycat.cataicodemother.mapper.AppMapper;
@@ -180,6 +179,15 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
             //生成失败，保存失败原因
             String errorMessage = "AI生成失败" + error.getMessage();
             chatHistoryService.saveChatHistory(appId, errorMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loggedInUser.getId());
+        }).doFinally(signalType -> {
+            log.info(signalType.toString());
+            //增加历史对话次数
+            app.setChatGround(app.getChatGround() + 1);
+            this.updateById(app);
+            if(app.getChatGround() >= 10) {
+                //TODO压缩历史对话信息（待优化）
+                chatHistoryService.compressChatHistory(appId);
+            }
         });
     }
 

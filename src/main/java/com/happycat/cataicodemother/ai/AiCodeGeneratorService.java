@@ -42,5 +42,13 @@ public interface AiCodeGeneratorService {
      */
     @SystemMessage(fromResource = "prompt/codegen-multi-file-system-prompt.txt")
     Flux<String> generateMultiFileCodeStream(String userMessage);
+
+    /**
+     * 压缩代码(流式）
+     * @param chatHistory 聊天记录
+     * @return 压缩后的代码
+     */
+    @SystemMessage(fromResource = "prompt/conversation-memory-compress-system-prompt.txt")
+    Flux<String> generateCompressCode(String chatHistory);
 }
 
