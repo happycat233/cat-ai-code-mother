@@ -28,6 +28,18 @@ public interface ChatHistoryService extends IService<ChatHistory> {
     boolean saveChatHistory(Long appId, String message, String messageType, Long userId);
 
     /**
+     * 保存压缩后聊天历史记录的方法
+     *
+     * @param appId       应用程序ID，用于标识不同的应用
+     * @param message 聊天消息内容，需要保存的具体聊天内容
+     * @param messageType    区分用户信息和AI回复
+     * @param userId      用户Id
+     * @param createTime 创建时间
+     * @return 返回一个布尔值，表示保存操作是否成功成功
+     */
+    boolean saveCompressedChatHistory(Long appId, String message, String messageType, Long userId, LocalDateTime createTime);
+
+    /**
      * 根据应用ID按创建时间游标分页查询聊天历史记录
      * @param appId 应用ID
      * @param pageSize 每页大小

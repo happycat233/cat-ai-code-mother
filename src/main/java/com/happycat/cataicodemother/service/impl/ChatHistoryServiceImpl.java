@@ -77,6 +77,27 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
         return this.save(chatHistory);
     }
 
+    @Override
+    public boolean saveCompressedChatHistory(Long appId, String message, String messageType, Long userId, LocalDateTime createTime) {
+        //验证参数合法性
+        ThrowUtils.throwIf(appId == null || appId < 0, ErrorCode.PARAMS_ERROR, "appId不能为空");
+        ThrowUtils.throwIf(StrUtil.isBlank(message), ErrorCode.PARAMS_ERROR, "chatMessage不能为空");
+        ThrowUtils.throwIf(StrUtil.isBlank(messageType), ErrorCode.PARAMS_ERROR, "chatType不能为空");
+        ThrowUtils.throwIf(userId == null || userId < 0, ErrorCode.PARAMS_ERROR, "userId不能为空");
+        ThrowUtils.throwIf(createTime == null, ErrorCode.PARAMS_ERROR, "createTime不能为空");
+        //验证枚举类型正确
+        ChatHistoryMessageTypeEnum messageTypeEnum = ChatHistoryMessageTypeEnum.getEnumByValue(messageType);
+        ThrowUtils.throwIf(messageTypeEnum == null, ErrorCode.PARAMS_ERROR, "chatType参数不合法");
+        //存入数据库
+        ChatHistory chatHistory = ChatHistory.builder()
+                .appId(appId)
+                .message(message)
+                .messageType(messageType)
+                .createTime(createTime)
+                .userId(userId)
+                .build();
+        return this.save(chatHistory);
+    }
     /**
      * 根据应用ID按创建时间游标分页查询聊天历史记录
      *
@@ -237,10 +258,12 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
                 log.warn("compressChatHistory: 聊天记录不足10条，跳过压缩 appId={}, actual={}", appId, chatHistoryList.size());
                 return;
             }
+            //获取该次查询最早的时间点，作为压缩记录创建时间
+            LocalDateTime createTime = chatHistoryList.getFirst().getCreateTime();
             String chatHistories = chatHistoryList.stream().map(chatHistory ->
                             chatHistory.getMessageType() + ":" + chatHistory.getMessage())
                     .collect(Collectors.joining("\n"));
-            AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(0L);
+            AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(0L, CodeGenTypeEnum.COMPRESS);
             List<String> chunks = aiCodeGeneratorService.generateCompressCode(chatHistories)
                     .collectList()
                     .block(Duration.ofMinutes(10));
@@ -257,9 +280,9 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
             for (ChatHistory chatHistory : chatHistoryList) {
                 this.removeById(chatHistory.getId());
             }
-            saveChatHistory(appId, parsed.getUserSummary(), ChatHistoryMessageTypeEnum.USER.getValue(), ownerUserId);
-            saveChatHistory(appId, parsed.getAiSummary(), ChatHistoryMessageTypeEnum.AI.getValue(), ownerUserId);
-            aiCodeGeneratorServiceFactory.removeAiCodeGeneratorService(appId);
+            saveCompressedChatHistory(appId, parsed.getUserSummary(), ChatHistoryMessageTypeEnum.USER.getValue(), ownerUserId,createTime);
+            saveCompressedChatHistory(appId, parsed.getAiSummary(), ChatHistoryMessageTypeEnum.AI.getValue(), ownerUserId,createTime);
+            aiCodeGeneratorServiceFactory.removeAiCodeGeneratorService(appId, CodeGenTypeEnum.getEnumByValue(app.getCodeGenType()));
             //更新数据库
             app = appService.getById(appId);
             app.setChatGround(app.getChatGround() - 4);
