@@ -2,8 +2,13 @@ package com.happycat.cataicodemother.ai;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
+import com.happycat.cataicodemother.ai.tools.FileWriteTool;
+import com.happycat.cataicodemother.exception.BusinessException;
+import com.happycat.cataicodemother.exception.ErrorCode;
+import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 import com.happycat.cataicodemother.service.ChatHistoryService;
 import dev.langchain4j.community.store.memory.chat.redis.RedisChatMemoryStore;
+import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.StreamingChatModel;
@@ -29,7 +34,10 @@ public class AiCodeGeneratorServiceFactory {
     private ChatModel chatModel;
 
     @Resource
-    private StreamingChatModel streamingChatModel;
+    private StreamingChatModel openAiStreamingChatModel;
+
+    @Resource
+    private StreamingChatModel reasoningStreamChatMode;
 
     @Resource
     private RedisChatMemoryStore redisChatMemoryStore;
@@ -37,7 +45,7 @@ public class AiCodeGeneratorServiceFactory {
     @Resource
     private ChatHistoryService chatHistoryService;
 
-    private final Cache<Long, AiCodeGeneratorService> serviceCache = Caffeine.newBuilder()
+    private final Cache<String, AiCodeGeneratorService> serviceCache = Caffeine.newBuilder()
             .maximumSize(1000)
             .expireAfterWrite(Duration.ofMinutes(30))
             .expireAfterAccess(Duration.ofMinutes(10))
@@ -46,33 +54,57 @@ public class AiCodeGeneratorServiceFactory {
             })
             .build();
 
+    /**
+     * 兼容老版本
+     * @param appId appId
+     * @return AiCodeGeneratorService
+     */
     public AiCodeGeneratorService getAiCodeGeneratorService(Long appId) {
-        return serviceCache.get(appId, this::createAiCodeGeneratorService);
+        return getAiCodeGeneratorService(appId, CodeGenTypeEnum.HTML);
     }
 
-    private AiCodeGeneratorService createAiCodeGeneratorService(Long appId) {
-        //appId为0时，不使用聊天记忆（专用于历史记录压缩）
-        if (appId == 0) {
-            return AiServices.builder(AiCodeGeneratorService.class)
-                    .chatModel(chatModel)
-                    .streamingChatModel(streamingChatModel)
-                    .build();
-        }
+    public AiCodeGeneratorService getAiCodeGeneratorService(Long appId, CodeGenTypeEnum codeGenTypeEnum) {
+        String cacheKey = appId + "_" + codeGenTypeEnum;
+        return serviceCache.get(cacheKey, key -> createAiCodeGeneratorService(appId, codeGenTypeEnum));
+    }
+
+    private AiCodeGeneratorService createAiCodeGeneratorService(Long appId, CodeGenTypeEnum codeGenTypeEnum) {
         MessageWindowChatMemory  chatMemory= MessageWindowChatMemory.builder()
                 .id(appId)
                 .chatMemoryStore(redisChatMemoryStore)
                 .maxMessages(20)
                 .build();
         chatHistoryService.loadChatHistoryToMemory(appId, chatMemory, 20);
-        return AiServices.builder(AiCodeGeneratorService.class)
-                .chatModel(chatModel)
-                .streamingChatModel(streamingChatModel)
-                .chatMemory(chatMemory)
-                .build();
+        return switch (codeGenTypeEnum) {
+            case COMPRESS -> AiServices.builder(AiCodeGeneratorService.class)
+                    .chatModel(chatModel)
+                    .streamingChatModel(openAiStreamingChatModel)
+                    .build();
+            case HTML, MULTI_FILE-> AiServices.builder(AiCodeGeneratorService.class)
+                    .chatMemory(chatMemory)
+                    .chatModel(chatModel)
+                    .streamingChatModel(openAiStreamingChatModel)
+                    .build();
+            case VUE_PROJECT -> AiServices.builder(AiCodeGeneratorService.class)
+                    .chatModel(chatModel)
+                    .streamingChatModel(reasoningStreamChatMode)
+                    .chatMemoryProvider(memoryId -> chatMemory)
+                    .tools(new FileWriteTool())
+                    .hallucinatedToolNameStrategy(toolExecutionRequest -> ToolExecutionResultMessage.from(
+                            toolExecutionRequest, "ERROR: there is no such tool called " + toolExecutionRequest.name()
+                    ))
+                    .build();
+            default -> throw new IllegalArgumentException("不支持的代码生成类型: " + codeGenTypeEnum);
+        };
     }
 
-    public void removeAiCodeGeneratorService(Long appId) {
-        serviceCache.invalidate(appId);
+    public void removeAiCodeGeneratorService(Long appId, CodeGenTypeEnum codeGenTypeEnum) {
+        //基础参数校验
+        if (appId == null || codeGenTypeEnum == null) {
+            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "appId 或 codeGenTypeEnum 不能为空");
+        }
+        String cacheKey = appId + "_" + codeGenTypeEnum;
+        serviceCache.invalidate(cacheKey);
     }
 
     @Bean

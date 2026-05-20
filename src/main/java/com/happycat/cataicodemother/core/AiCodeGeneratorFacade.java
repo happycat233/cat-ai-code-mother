@@ -38,7 +38,7 @@ public class AiCodeGeneratorFacade {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "未选择生成类型");
         }
         //根据appId获取aiCodeGeneratorService
-        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId,codeGenTypeEnum);
         Object codeResult = switch (codeGenTypeEnum) {
             case HTML -> aiCodeGeneratorService.generateHtmlCode(userMessage);
             case MULTI_FILE -> aiCodeGeneratorService.generateMultiFileCode(userMessage);
@@ -60,10 +60,11 @@ public class AiCodeGeneratorFacade {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "未选择生成类型");
         }
         //根据appId获取aiCodeGeneratorService
-        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId);
+        AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(appId, codeGenTypeEnum);
         Flux<String> rawStream = switch (codeGenTypeEnum) {
             case HTML -> aiCodeGeneratorService.generateHtmlCodeStream(userMessage);
             case MULTI_FILE -> aiCodeGeneratorService.generateMultiFileCodeStream(userMessage);
+            case VUE_PROJECT -> aiCodeGeneratorService.generateVueProjectCodeStream(appId,userMessage);
             default -> throw new BusinessException(ErrorCode.SYSTEM_ERROR,
                     "不支持的生成类型：" + codeGenTypeEnum.getValue());
         };
