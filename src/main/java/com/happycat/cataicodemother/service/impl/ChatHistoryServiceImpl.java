@@ -57,6 +57,11 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     @Qualifier("chatCompressExecutor")
     private Executor chatCompressExecutor;
 
+    //压缩历史记录临界点
+    public static final int THRESHOLD_OF_COMPRESS = 10;
+    //每次压缩多少条
+    public static final int COMPRESS_SIZE = 10;
+
     @Override
     public boolean saveChatHistory(Long appId, String message, String messageType, Long userId) {
         //验证参数合法性
@@ -235,7 +240,7 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     }
 
     /**
-     * 在专用线程池中执行：拉取最早 10 条 → 阻塞消费压缩模型流式输出 → 解析 → 删旧写新 → 失效 Redis 侧服务缓存。
+     * 在专用线程池中执行：拉取最早 COMPRESS_SIZE 条 → 阻塞消费压缩模型流式输出 → 解析 → 删旧写新 → 失效 Redis 侧服务缓存。
      */
     private void compressChatHistoryBlocking(Long appId) {
         try {
@@ -252,9 +257,9 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
             QueryWrapper queryWrapper = QueryWrapper.create()
                     .eq("appId", appId)
                     .orderBy("createTime", true);
-            Page<ChatHistory> page = this.page(Page.of(1, 10), queryWrapper);
+            Page<ChatHistory> page = this.page(Page.of(1, COMPRESS_SIZE), queryWrapper);
             List<ChatHistory> chatHistoryList = page.getRecords();
-            if (chatHistoryList.size() < 10) {
+            if (chatHistoryList.size() < COMPRESS_SIZE) {
                 log.warn("compressChatHistory: 聊天记录不足10条，跳过压缩 appId={}, actual={}", appId, chatHistoryList.size());
                 return;
             }
@@ -285,7 +290,7 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
             aiCodeGeneratorServiceFactory.removeAiCodeGeneratorService(appId, CodeGenTypeEnum.getEnumByValue(app.getCodeGenType()));
             //更新数据库
             app = appService.getById(appId);
-            app.setChatGround(app.getChatGround() - 4);
+            app.setChatGround(app.getChatGround() - (COMPRESS_SIZE / 2 - 1));
             appService.updateById(app);
             log.info("compressChatHistory: 完成 appId={}", appId);
         } catch (Exception e) {
