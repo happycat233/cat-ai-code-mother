@@ -6,6 +6,7 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.happycat.cataicodemother.core.AiCodeGeneratorFacade;
+import com.happycat.cataicodemother.core.handler.StreamHandlerExecutor;
 import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.exception.ThrowUtils;
@@ -56,6 +57,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
     @Resource
     private ChatHistoryService chatHistoryService;
 
+    @Resource
+    private StreamHandlerExecutor streamHandlerExecutor;
     /**
      * 获取应用脱敏信息
      *
@@ -169,26 +172,8 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         //保存用户对话历史信息
         chatHistoryService.saveChatHistory(appId, message, ChatHistoryMessageTypeEnum.USER.getValue(), loggedInUser.getId());
         //根据生成代码类型，生成代码
-        Flux<String> content = aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenType, appId);
-        StringBuilder contentBuilder = new StringBuilder();
-        return content.doOnNext(contentBuilder::append).doOnComplete(() -> {
-            //保存ai生成历史记录
-            String aiMessage = contentBuilder.toString();
-            chatHistoryService.saveChatHistory(appId, aiMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loggedInUser.getId());
-        }).doOnError(error -> {
-            //生成失败，保存失败原因
-            String errorMessage = "AI生成失败" + error.getMessage();
-            chatHistoryService.saveChatHistory(appId, errorMessage, ChatHistoryMessageTypeEnum.AI.getValue(), loggedInUser.getId());
-        }).doFinally(signalType -> {
-            log.info(signalType.toString());
-            //增加历史对话次数
-            app.setChatGround(app.getChatGround() + 1);
-            this.updateById(app);
-            if(app.getChatGround() >= 10) {
-                //TODO压缩历史对话信息（待优化）
-                chatHistoryService.compressChatHistory(appId);
-            }
-        });
+        Flux<String> originFlux = aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenType, appId);
+        return streamHandlerExecutor.doExecute(originFlux, chatHistoryService, appId, loggedInUser, codeGenType);
     }
 
     /**

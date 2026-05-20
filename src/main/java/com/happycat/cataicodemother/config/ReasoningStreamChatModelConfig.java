@@ -29,12 +29,12 @@ public class ReasoningStreamChatModelConfig {
     @Bean
     public StreamingChatModel reasoningStreamChatMode() {
         //开发环境
-        final String modelName = "deepseek-chat";
-        final int maxTokens = 8192;
+//        final String modelName = "deepseek-chat";
+//        final int maxTokens = 8192;
 
         //生产环境
-        //final String modelName = "deepseek-v4-pro";
-        //final int maxTokens = 32768;
+        final String modelName = "deepseek-reasoner";
+        final int maxTokens = 32768;
 
 
         return OpenAiStreamingChatModel.builder()
