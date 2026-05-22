@@ -6,6 +6,7 @@ import com.happycat.cataicodemother.ai.AiCodeGeneratorServiceFactory;
 import com.happycat.cataicodemother.ai.model.CompressedCodeResult;
 import com.happycat.cataicodemother.constant.UserConstant;
 import com.happycat.cataicodemother.core.parser.CodeParserExecutor;
+import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.exception.ThrowUtils;
 import com.happycat.cataicodemother.model.dto.chatHistory.ChatHistoryQueryRequest;
@@ -229,21 +230,23 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     }
 
     @Override
-    public void compressChatHistory(Long appId) {
+    public void compressChatHistoryAsync(Long appId) {
         ThrowUtils.throwIf(appId == null || appId <= 0, ErrorCode.SYSTEM_ERROR, "appId异常");
-        CompletableFuture.runAsync(() -> compressChatHistoryBlocking(appId), chatCompressExecutor)
-                .whenComplete((r, ex) -> {
-                    if (ex != null) {
-                        log.error("compressChatHistory 异步任务异常, appId={}", appId, ex);
-                    }
-                });
+        Thread.ofVirtual().name("compressChatHistoryAsync" + appId) .start(() -> {
+            try {
+                compressChatHistory(appId);
+            } catch (Exception e) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "压缩历史记录失败");
+            }
+        });
     }
 
     /**
      * 在专用线程池中执行：拉取最早 COMPRESS_SIZE 条 → 阻塞消费压缩模型流式输出 → 解析 → 删旧写新 → 失效 Redis 侧服务缓存。
      */
-    private void compressChatHistoryBlocking(Long appId) {
+    private void compressChatHistory(Long appId) {
         try {
+            //基础校验
             App app = appService.getById(appId);
             if (app == null) {
                 log.warn("compressChatHistory: 应用不存在 appId={}", appId);
@@ -254,6 +257,7 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
                 log.warn("compressChatHistory: 应用缺少合法 userId appId={}", appId);
                 return;
             }
+            //构造查询条件
             QueryWrapper queryWrapper = QueryWrapper.create()
                     .eq("appId", appId)
                     .orderBy("createTime", true);
