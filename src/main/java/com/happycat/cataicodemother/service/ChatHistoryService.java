@@ -78,5 +78,5 @@ public interface ChatHistoryService extends IService<ChatHistory> {
      * 压缩聊天历史
      * @param appId appId
      */
-    void compressChatHistory(Long appId);
+    void compressChatHistoryAsync(Long appId);
 }
