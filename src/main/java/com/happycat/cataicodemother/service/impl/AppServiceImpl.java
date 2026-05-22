@@ -6,6 +6,7 @@ import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.happycat.cataicodemother.core.AiCodeGeneratorFacade;
+import com.happycat.cataicodemother.core.builder.VueProjectBuilder;
 import com.happycat.cataicodemother.core.handler.StreamHandlerExecutor;
 import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
@@ -59,6 +60,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private StreamHandlerExecutor streamHandlerExecutor;
+
+    @Resource
+    private VueProjectBuilder vueProjectBuilder;
     /**
      * 获取应用脱敏信息
      *
@@ -211,6 +215,18 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         File sourceDir = new File(sourceDirPath);
         if (!sourceDir.exists() || !sourceDir.isDirectory()) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "应用代码不存在，请先生成代码");
+        }
+        //特殊处理 Vue 工程
+        CodeGenTypeEnum enumByValue = CodeGenTypeEnum.getEnumByValue(codeGenType);
+        if (CodeGenTypeEnum.VUE_PROJECT.equals(enumByValue)) {
+            //构建Vue项目
+            boolean buildProject = vueProjectBuilder.buildProject(sourceDirPath);
+            ThrowUtils.throwIf(!buildProject, ErrorCode.SYSTEM_ERROR, "Vue 项目构建失败，请重试。");
+            //检查打包是否成功（dist文件石否存在）
+            File dist = new File(sourceDirPath, "dist");
+            ThrowUtils.throwIf(!dist.exists(), ErrorCode.SYSTEM_ERROR, "Vue 项目构建失败，请重试。");
+            sourceDir = dist;
+            log.info("Vue 项目部署完成，部署路径：{}", sourceDir.getPath());
         }
         //部署（将代码从output中复制到deploy里）
         String deployDirPath = CODE_DEPLOY_ROOT_DIR + File.separator + deployKey;

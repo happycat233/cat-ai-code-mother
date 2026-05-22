@@ -10,6 +10,7 @@ import java.util.concurrent.Executor;
  * 对话压缩等后台任务使用的线程池（避免在 Web 请求线程上 block 流式模型输出）。
  */
 @Configuration
+@Deprecated
 public class ChatCompressExecutorConfig {
 
     @Bean(name = "chatCompressExecutor")

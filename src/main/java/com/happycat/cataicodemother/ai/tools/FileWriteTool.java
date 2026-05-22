@@ -12,6 +12,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 
+import static com.happycat.cataicodemother.model.enums.CodeGenTypeEnum.VUE_PROJECT;
+
 
 /**
  * @author 吴昊
@@ -34,7 +36,7 @@ public class FileWriteTool {
             Path path = Paths.get(relativeFilePath);
             if (!path.isAbsolute()) {
                 // 相对路径处理，创建基于 appId 的项目目录
-                String projectDirName = "vue_project_" + appId;
+                String projectDirName = VUE_PROJECT.getValue() + "_" + appId;
                 Path projectRoot = Paths.get(AppConstant.CODE_OUTPUT_ROOT_DIR, projectDirName);
                 path = projectRoot.resolve(relativeFilePath);
             }

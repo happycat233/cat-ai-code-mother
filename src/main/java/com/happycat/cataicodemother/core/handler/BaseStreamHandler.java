@@ -54,7 +54,7 @@ public abstract class BaseStreamHandler {
         ThrowUtils.throwIf(appId <= 0, ErrorCode.PARAMS_ERROR,"appId不能为空");
         App app = appService.getById(appId);
         if (app.getChatGround() >= THRESHOLD_OF_COMPRESS) {
-            chatHistoryService.compressChatHistory(appId);
+            chatHistoryService.compressChatHistoryAsync(appId);
         }
     }
 }
