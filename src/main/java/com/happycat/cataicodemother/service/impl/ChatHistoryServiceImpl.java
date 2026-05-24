@@ -80,7 +80,14 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
                 .messageType(messageType)
                 .userId(userId)
                 .build();
-        return this.save(chatHistory);
+        boolean saved = false;
+        try {
+            saved = this.save(chatHistory);
+        } catch (Exception e) {
+            log.error("保存聊天历史记录失败: {}", e.getMessage());
+            throw new BusinessException(ErrorCode.OPERATION_ERROR, "保存聊天历史记录失败");
+        }
+        return saved;
     }
 
     @Override

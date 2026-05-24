@@ -5,6 +5,7 @@ import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.io.FileUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
+import com.happycat.cataicodemother.constant.AppConstant;
 import com.happycat.cataicodemother.core.AiCodeGeneratorFacade;
 import com.happycat.cataicodemother.core.builder.VueProjectBuilder;
 import com.happycat.cataicodemother.core.handler.StreamHandlerExecutor;
@@ -18,6 +19,7 @@ import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
 import com.happycat.cataicodemother.model.vo.user.UserVO;
 import com.happycat.cataicodemother.service.ChatHistoryService;
+import com.happycat.cataicodemother.service.ScreenShotService;
 import com.happycat.cataicodemother.service.UserService;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
@@ -63,6 +65,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private VueProjectBuilder vueProjectBuilder;
+
+    @Resource
+    private ScreenShotService screenShotService;
     /**
      * 获取应用脱敏信息
      *
@@ -244,8 +249,31 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         if (!updateResult) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "更新部署信息失败");
         }
-        //返回部署路径
-        return String.format("%S/%S/", CODE_DEPLOY_HOST, deployKey);
+        //构建应用访问 URL
+        String appDeployUrl = String.format("%s/%s/", AppConstant.CODE_DEPLOY_HOST, deployKey);
+        //异步生成截图并更新应用封面
+        generateAppScreenshotAsync(appId, appDeployUrl);
+        return appDeployUrl;
+    }
+
+    /**
+     * 异步保存截图
+     * @param appId appId
+     * @param appDeployUrl 部署url
+     */
+    @Override
+    public void generateAppScreenshotAsync(Long appId, String appDeployUrl) {
+        //异步生成截图并更新应用封面
+        Thread.startVirtualThread(()-> {
+            //生成并上传网页截图
+            String cosUrl = screenShotService.generateAndUploadScreenshot(appDeployUrl);
+            //更新应用封面
+            App app = new App();
+            app.setId(appId);
+            app.setCover(cosUrl);
+            boolean update = this.updateById(app);
+            ThrowUtils.throwIf(!update, ErrorCode.SYSTEM_ERROR, "更新应用封面失败");
+        });
     }
 
     /**

@@ -53,4 +53,11 @@ public interface AppService extends IService<App> {
      * @return 部署路径
      */
     String deployApp(Long appId, User loginUser);
+
+    /**
+     * 异步保存截图
+     * @param appId appId
+     * @param appDeployUrl 部署url
+     */
+    void generateAppScreenshotAsync(Long appId, String appDeployUrl);
 }

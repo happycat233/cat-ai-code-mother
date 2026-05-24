@@ -31,3 +31,11 @@ langchain4j:
       model-name: gpt-4o-mini
       log-requests: true
       log-responses: true
+# cos云存储配置样例
+cos:
+  client:
+    host: your-custom-domain.com
+    secretId: your-secret-id
+    secretKey: your-secret-key
+    region: ap-shanghai
+    bucket: your-bucket-name
