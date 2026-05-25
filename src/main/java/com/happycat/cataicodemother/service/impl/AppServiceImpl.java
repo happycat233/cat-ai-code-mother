@@ -68,6 +68,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private ScreenShotService screenShotService;
+
     /**
      * 获取应用脱敏信息
      *

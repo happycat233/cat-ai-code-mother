@@ -127,7 +127,7 @@ public class WebScreenshotUtils {
 
     private static void compressImage(String originalPath, String compressPath) {
         //压缩质量
-        float COMPRESS_QUALITY = 0.3f;
+        final float COMPRESS_QUALITY = 0.5f;
         try {
             ImgUtil.compress(FileUtil.file(originalPath), FileUtil.file(compressPath), COMPRESS_QUALITY);
         } catch (Exception e) {
