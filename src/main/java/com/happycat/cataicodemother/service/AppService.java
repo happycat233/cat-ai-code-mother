@@ -1,5 +1,6 @@
 package com.happycat.cataicodemother.service;
 
+import com.happycat.cataicodemother.model.dto.app.AppAddRequest;
 import com.happycat.cataicodemother.model.dto.app.AppQueryRequest;
 import com.happycat.cataicodemother.model.entity.User;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
@@ -22,6 +23,8 @@ public interface AppService extends IService<App> {
      * @return 应用脱敏信息
      */
     AppVO getAppVO(App app);
+
+    Long createApp(AppAddRequest appAddRequest, User loginUser);
 
     /**
      * 获取脱敏应用列表
