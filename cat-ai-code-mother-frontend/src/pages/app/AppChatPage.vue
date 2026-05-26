@@ -15,6 +15,20 @@
           </template>
           应用详情
         </a-button>
+        <a-tooltip v-if="!isOwner" title="只能下载自己创建的应用代码" placement="bottom">
+          <a-button type="primary" ghost disabled>
+            <template #icon>
+              <DownloadOutlined />
+            </template>
+            下载代码
+          </a-button>
+        </a-tooltip>
+        <a-button v-else type="primary" ghost @click="downloadCode" :loading="downloading">
+          <template #icon>
+            <DownloadOutlined />
+          </template>
+          下载代码
+        </a-button>
         <a-button type="primary" @click="deployApp" :loading="deploying">
           <template #icon>
             <CloudUploadOutlined />
@@ -231,6 +245,7 @@ import {
   InfoCircleOutlined,
   EditOutlined,
   RobotOutlined,
+  DownloadOutlined,
 } from '@ant-design/icons-vue'
 
 const route = useRoute()
@@ -268,6 +283,9 @@ const previewReady = ref(false)
 const deploying = ref(false)
 const deployModalVisible = ref(false)
 const deployUrl = ref('')
+
+// 下载代码相关
+const downloading = ref(false)
 
 // 可视化编辑相关
 const isEditMode = ref(false)
@@ -583,6 +601,11 @@ const deployApp = async () => {
       deployUrl.value = res.data.data
       deployModalVisible.value = true
       message.success('部署成功')
+      // 后端在部署后异步起虚拟线程截图并写入 app.cover，前端这里无回调可订阅，
+      // 用一次性延迟拉详情作为"温和的感知"，刷不到也不影响主流程
+      setTimeout(() => {
+        fetchAppInfo()
+      }, 8000)
     } else {
       message.error('部署失败：' + res.data.message)
     }
@@ -591,6 +614,44 @@ const deployApp = async () => {
     message.error('部署失败，请重试')
   } finally {
     deploying.value = false
+  }
+}
+
+// 下载应用源码：后端返回的是 zip 二进制流，axios 默认拦截器会把响应当 JSON 解析报错，
+// 这里直接用 fetch + blob 让浏览器原生触发文件下载
+const downloadCode = async () => {
+  if (!appId.value) {
+    message.error('应用 ID 不存在')
+    return
+  }
+  downloading.value = true
+  try {
+    const baseURL = request.defaults.baseURL || API_BASE_URL
+    const url = `${baseURL}/app/download/${appId.value}`
+    const response = await fetch(url, {
+      method: 'GET',
+      credentials: 'include',
+    })
+    if (!response.ok) {
+      throw new Error(`下载失败: ${response.status}`)
+    }
+    // 优先用后端 Content-Disposition 里的 filename，没有就回退到 app-{id}.zip
+    const contentDisposition = response.headers.get('Content-Disposition')
+    const fileName =
+      contentDisposition?.match(/filename="(.+)"/)?.[1] || `app-${appId.value}.zip`
+    const blob = await response.blob()
+    const downloadUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.download = fileName
+    link.click()
+    URL.revokeObjectURL(downloadUrl)
+    message.success('代码下载成功')
+  } catch (error) {
+    console.error('下载失败：', error)
+    message.error('下载失败，请重试')
+  } finally {
+    downloading.value = false
   }
 }
 

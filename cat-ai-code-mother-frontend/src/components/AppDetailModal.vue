@@ -1,6 +1,21 @@
 <template>
   <a-modal v-model:open="visible" title="应用详情" :footer="null" width="500px">
     <div class="app-detail-content">
+      <!-- 应用封面（部署成功后由后端异步截图回填到 app.cover，未生成时回退 emoji 占位） -->
+      <div class="cover-block">
+        <a-image
+          v-if="app?.cover"
+          :src="app.cover"
+          :width="180"
+          :height="120"
+          class="cover-image"
+        />
+        <div v-else class="cover-placeholder">
+          <span class="cover-placeholder-icon">🤖</span>
+          <span class="cover-placeholder-tip">部署后会自动生成封面</span>
+        </div>
+      </div>
+
       <div class="app-basic-info">
         <div class="info-item">
           <span class="info-label">创建者：</span>
@@ -89,6 +104,41 @@ const handleDelete = () => {
 <style scoped>
 .app-detail-content {
   padding: 8px 0;
+}
+
+.cover-block {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.cover-image :deep(.ant-image-img) {
+  border-radius: 8px;
+  border: 1px solid #e5e5e5;
+  object-fit: cover;
+}
+
+.cover-placeholder {
+  width: 180px;
+  height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f7f7f8;
+  border: 1px dashed #e5e5e5;
+  border-radius: 8px;
+}
+
+.cover-placeholder-icon {
+  font-size: 32px;
+}
+
+.cover-placeholder-tip {
+  font-size: 12px;
+  color: #6e6e80;
 }
 
 .app-basic-info {

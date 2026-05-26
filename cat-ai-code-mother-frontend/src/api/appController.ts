@@ -95,6 +95,19 @@ export async function deployApp(body: API.AppDeployRequest, options?: { [key: st
   })
 }
 
+/** 下载应用源码（后端直接以 zip 流返回，需 fetch + blob 自行触发下载）GET /app/download/${appId} */
+export async function downloadAppCode(
+  params: API.downloadAppCodeParams,
+  options?: { [key: string]: any },
+) {
+  const { appId: param0, ...queryParams } = params
+  return request<any>(`/app/download/${param0}`, {
+    method: 'GET',
+    params: { ...queryParams },
+    ...(options || {}),
+  })
+}
+
 /** 根据 id 获取应用详情 GET /app/get/vo */
 export async function getAppVoById(
   params: API.getAppVOByIdParams,
