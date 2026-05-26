@@ -2,7 +2,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
-import { ArrowUpOutlined } from '@ant-design/icons-vue'
+import { ArrowUpOutlined, ThunderboltOutlined } from '@ant-design/icons-vue'
 import { useLoginUserStore } from '@/stores/loginUser'
 import { addApp, listMyAppVoByPage, listGoodAppVoByPage } from '@/api/appController'
 import { getDeployUrl } from '@/config/env'
@@ -161,6 +161,12 @@ onMounted(() => {
           </a-button>
         </div>
       </div>
+
+      <!-- AI 自动选择生成模式 hint：让用户感知到无需手动挑类型 -->
+      <p class="ai-hint">
+        <ThunderboltOutlined class="ai-hint-icon" />
+        AI 会根据你的描述自动选择最合适的生成方式（HTML / 多文件 / Vue 项目）
+      </p>
 
       <!-- 快捷示例 chip -->
       <div class="quick-actions">
@@ -331,6 +337,22 @@ onMounted(() => {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+/* AI 自动选择生成模式 hint */
+.ai-hint {
+  text-align: center;
+  font-size: 12.5px;
+  color: #6e6e80;
+  margin: 0 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.ai-hint-icon {
+  color: #10a37f;
 }
 
 /* 快捷示例 chip */

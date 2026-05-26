@@ -1,12 +1,13 @@
 /**
  * 代码生成类型枚举
  *
- * 与后端 com.happycat.cataicodemother.model.enums.CodeGenTypeEnum 保持一致，
- * 后续若新增类型（如 Vue 工程模式）需同步更新此处。
+ * 与后端 com.happycat.cataicodemother.model.enums.CodeGenTypeEnum 保持一致。
+ * 注：后端还有内部使用的 COMPRESS（压缩模式），属于中间态，不暴露给用户选择。
  */
 export enum CodeGenTypeEnum {
   HTML = 'html',
   MULTI_FILE = 'multi_file',
+  VUE_PROJECT = 'vue_project',
 }
 
 /**
@@ -20,6 +21,10 @@ export const CODE_GEN_TYPE_CONFIG = {
   [CodeGenTypeEnum.MULTI_FILE]: {
     label: '原生多文件模式',
     value: CodeGenTypeEnum.MULTI_FILE,
+  },
+  [CodeGenTypeEnum.VUE_PROJECT]: {
+    label: 'Vue 项目模式',
+    value: CodeGenTypeEnum.VUE_PROJECT,
   },
 } as const
 

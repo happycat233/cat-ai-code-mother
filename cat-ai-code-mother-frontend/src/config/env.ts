@@ -1,6 +1,7 @@
 /**
  * 环境变量配置
  */
+import { CodeGenTypeEnum } from '@/utils/codeGenTypes'
 
 // 应用部署域名（开发环境拼 http://localhost/{deployKey}，生产可改成自家域名）
 export const DEPLOY_DOMAIN = import.meta.env.VITE_DEPLOY_DOMAIN || 'http://localhost'
@@ -17,6 +18,12 @@ export const getDeployUrl = (deployKey: string) => {
 }
 
 // 拼出生成代码的实时预览 URL（走后端 StaticResourceController）
+// Vue 项目模式预览的是源码目录，需要走 vite 打包后的 dist/index.html；
+// HTML / 多文件模式直接访问目录即可（后端会回退到 index.html）
 export const getStaticPreviewUrl = (codeGenType: string, appId: string) => {
-  return `${STATIC_BASE_URL}/${codeGenType}_${appId}/`
+  const baseUrl = `${STATIC_BASE_URL}/${codeGenType}_${appId}/`
+  if (codeGenType === CodeGenTypeEnum.VUE_PROJECT) {
+    return `${baseUrl}dist/index.html`
+  }
+  return baseUrl
 }
