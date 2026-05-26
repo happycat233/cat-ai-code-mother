@@ -89,6 +89,11 @@ const originItems = [
     title: '应用管理',
   },
   {
+    key: '/admin/chatManage',
+    label: '对话管理',
+    title: '对话管理',
+  },
+  {
     key: 'github',
     icon: () => h(GithubOutlined),
     label: h('a', { href: 'https://github.com/happycat233', target: '_blank' }, 'GitHub'),
