@@ -26,6 +26,9 @@ public class ScreenShotServiceImpl implements ScreenShotService {
     @Resource
     private CosManager cosManager;
 
+    @Resource
+    private WebScreenshotUtils webScreenshotUtils;
+
     /**
      * 生成并上传网页截图
      *
@@ -37,7 +40,7 @@ public class ScreenShotServiceImpl implements ScreenShotService {
         //校验参数
         ThrowUtils.throwIf(StrUtil.isBlank(webUrl), ErrorCode.PARAMS_ERROR, "网页地址不能为空");
         //生成截图
-        String localScreenShotPath = WebScreenshotUtils.saveWebPageScreenshot(webUrl);
+        String localScreenShotPath = webScreenshotUtils.saveWebPageScreenshot(webUrl);
         ThrowUtils.throwIf(StrUtil.isBlank(localScreenShotPath), ErrorCode.OPERATION_ERROR, "生成截图失败");
         try {
             //上传截图

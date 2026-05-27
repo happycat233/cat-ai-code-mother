@@ -38,4 +38,23 @@ knife4j:
   enable: true
   setting:
     language: zh_cn
+# 网页截图配置（WebDriver 池），生产环境需按 CPU/内存评估调整 max-total
+screenshot:
+  pool:
+    max-total: 2
+    min-idle: 0
+    max-idle: 2
+    max-wait-millis: 120000
+    test-on-borrow: true
+    test-on-return: false
+    test-while-idle: true
+    time-between-eviction-runs-millis: 60000
+    min-evictable-idle-time-millis: 300000
+  driver:
+    window-width: 1600
+    window-height: 900
+    page-load-timeout-seconds: 30
+    implicit-wait-seconds: 10
+    extra-wait-millis: 2000
+    ready-state-timeout-seconds: 10
 
