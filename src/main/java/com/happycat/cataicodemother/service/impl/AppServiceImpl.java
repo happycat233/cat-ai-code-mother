@@ -10,6 +10,7 @@ import com.happycat.cataicodemother.constant.AppConstant;
 import com.happycat.cataicodemother.core.AiCodeGeneratorFacade;
 import com.happycat.cataicodemother.core.builder.VueProjectBuilder;
 import com.happycat.cataicodemother.core.handler.StreamHandlerExecutor;
+import com.happycat.cataicodemother.core.io.ProjectCodeCache;
 import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.exception.ThrowUtils;
@@ -73,6 +74,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private AiCodeGenTypeRoutingService aiCodeGenTypeRoutingService;
+
+    @Resource
+    private ProjectCodeCache projectCodeCache;
 
     /**
      * 获取应用脱敏信息
@@ -205,11 +209,36 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
         if (codeGenType == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "不支持的生成类型：" + app.getCodeGenType());
         }
-        //保存用户对话历史信息
+        // 保存用户原始对话（不含注入的代码上下文，避免 chat_history 膨胀）
         chatHistoryService.saveChatHistory(appId, message, ChatHistoryMessageTypeEnum.USER.getValue(), loggedInUser.getId());
-        //根据生成代码类型，生成代码
-        Flux<String> originFlux = aiCodeGeneratorFacade.generateAndSaveCodeStream(message, codeGenType, appId);
+        // 仅 HTML / MULTI_FILE 注入磁盘上的已有代码；VUE_PROJECT 走工具读文件，跳过
+        String enrichedMessage = message;
+        if (codeGenType == CodeGenTypeEnum.HTML || codeGenType == CodeGenTypeEnum.MULTI_FILE) {
+            String existingCode = projectCodeCache.loadOrFetch(appId, codeGenType);
+            if (StrUtil.isNotBlank(existingCode)) {
+                enrichedMessage = wrapWithExistingCode(message, existingCode);
+            }
+        }
+        // enrichedMessage 只传给 AI，不入库
+        Flux<String> originFlux = aiCodeGeneratorFacade.generateAndSaveCodeStream(enrichedMessage, codeGenType, appId);
         return streamHandlerExecutor.doExecute(originFlux, chatHistoryService, appId, loggedInUser, codeGenType);
+    }
+
+    /**
+     * 将磁盘上的已有代码包装为 AI 上下文，与用户原始指令拼接。
+     * 仅用于发给模型的 enrichedMessage，不会写入 chat_history。
+     */
+    private String wrapWithExistingCode(String userMessage, String existingCode) {
+        return """
+                你之前已经为该项目生成了以下代码（这是当前磁盘上的最新版本，权威依据，请基于它进行修改）：
+                
+                <已存在的项目代码>
+                %s
+                </已存在的项目代码>
+                
+                以下是用户的最新指令，请严格按指令进行最小改动，并按系统约束一次性输出完整代码：
+                %s
+                """.formatted(existingCode.trim(), userMessage);
     }
 
     /**

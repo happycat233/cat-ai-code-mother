@@ -2,7 +2,7 @@ package com.happycat.cataicodemother.ai;
 
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
-import com.happycat.cataicodemother.ai.tools.FileWriteTool;
+import com.happycat.cataicodemother.ai.tools.*;
 import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
@@ -45,6 +45,8 @@ public class AiCodeGeneratorServiceFactory {
     @Resource
     private ChatHistoryService chatHistoryService;
 
+    @Resource
+    private ToolManager toolManager;
     private final Cache<String, AiCodeGeneratorService> serviceCache = Caffeine.newBuilder()
             .maximumSize(1000)
             .expireAfterWrite(Duration.ofMinutes(30))
@@ -89,7 +91,7 @@ public class AiCodeGeneratorServiceFactory {
                     .chatModel(chatModel)
                     .streamingChatModel(reasoningStreamChatMode)
                     .chatMemoryProvider(memoryId -> chatMemory)
-                    .tools(new FileWriteTool())
+                    .tools(toolManager.getAllTools())
                     .hallucinatedToolNameStrategy(toolExecutionRequest -> ToolExecutionResultMessage.from(
                             toolExecutionRequest, "ERROR: there is no such tool called " + toolExecutionRequest.name()
                     ))

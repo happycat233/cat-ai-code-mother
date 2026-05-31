@@ -33,7 +33,6 @@ import org.springframework.stereotype.Service;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
@@ -54,6 +53,8 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     @Lazy
     private AiCodeGeneratorServiceFactory aiCodeGeneratorServiceFactory;
 
+
+    //TODO:历史聊天记录功能待优化
     @Resource
     @Qualifier("chatCompressExecutor")
     private Executor chatCompressExecutor;

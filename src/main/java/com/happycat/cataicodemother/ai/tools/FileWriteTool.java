@@ -1,18 +1,20 @@
 package com.happycat.cataicodemother.ai.tools;
 
-import com.happycat.cataicodemother.constant.AppConstant;
+import cn.hutool.core.io.FileUtil;
+import cn.hutool.json.JSONObject;
+import com.happycat.cataicodemother.core.io.ProjectCodeReader;
+import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import dev.langchain4j.agent.tool.ToolMemoryId;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
-
-import static com.happycat.cataicodemother.model.enums.CodeGenTypeEnum.VUE_PROJECT;
 
 
 /**
@@ -22,7 +24,8 @@ import static com.happycat.cataicodemother.model.enums.CodeGenTypeEnum.VUE_PROJE
  * 支持 AI 通过工具调用的方式写入文件
  */
 @Slf4j
-public class FileWriteTool {
+@Component
+public class FileWriteTool extends BaseTool {
 
     @Tool("写入文件到指定路径")
     public String writeFile(
@@ -35,9 +38,10 @@ public class FileWriteTool {
         try {
             Path path = Paths.get(relativeFilePath);
             if (!path.isAbsolute()) {
-                // 相对路径处理，创建基于 appId 的项目目录
-                String projectDirName = VUE_PROJECT.getValue() + "_" + appId;
-                Path projectRoot = Paths.get(AppConstant.CODE_OUTPUT_ROOT_DIR, projectDirName);
+                Path projectRoot = ProjectCodeReader.resolveRootDir(appId, CodeGenTypeEnum.VUE_PROJECT);
+                if (projectRoot == null) {
+                    return "文件写入失败：无法解析项目根目录 - appId=" + appId;
+                }
                 path = projectRoot.resolve(relativeFilePath);
             }
             // 创建父目录（如果不存在）
@@ -57,6 +61,29 @@ public class FileWriteTool {
             log.error(errorMessage, e);
             return errorMessage;
         }
+    }
+
+    @Override
+    public String getToolName() {
+        return "writeFile";
+    }
+
+    @Override
+    public String getDisplayName() {
+        return "写入文件";
+    }
+
+    @Override
+    public String generateToolExecutedResult(JSONObject arguments) {
+        String relativeFilePath = arguments.getStr("relativeFilePath");
+        String suffix = FileUtil.getSuffix(relativeFilePath);
+        String content = arguments.getStr("content");
+        return String.format("""
+                [工具调用] %s %s
+                ```%s
+                %s
+                ```
+                """, getDisplayName(), relativeFilePath, suffix, content);
     }
 }
 
