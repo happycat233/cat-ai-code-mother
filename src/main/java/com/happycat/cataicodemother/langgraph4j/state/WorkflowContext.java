@@ -1,5 +1,6 @@
 package com.happycat.cataicodemother.langgraph4j.state;
 
+import com.happycat.cataicodemother.langgraph4j.model.ImageCollectionPlan;
 import com.happycat.cataicodemother.langgraph4j.model.ImageResource;
 import com.happycat.cataicodemother.langgraph4j.model.QualityResult;
 import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
@@ -68,6 +69,20 @@ public class WorkflowContext implements Serializable {
      * 生成的代码目录
      */
     private String generatedCodeDir;
+
+    /**
+     * 图片收集计划
+     */
+    private ImageCollectionPlan imageCollectionPlan;
+
+
+    /**
+     * 并发图片收集的中间结果字段
+     */
+    private List<ImageResource> contentImages;
+    private List<ImageResource> illustrations;
+    private List<ImageResource> diagrams;
+    private List<ImageResource> logos;
 
     /**
      * 构建成功的目录
