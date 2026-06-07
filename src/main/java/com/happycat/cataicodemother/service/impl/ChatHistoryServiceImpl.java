@@ -26,14 +26,11 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 /**
@@ -53,11 +50,6 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
     @Lazy
     private AiCodeGeneratorServiceFactory aiCodeGeneratorServiceFactory;
 
-
-    //TODO:历史聊天记录功能待优化
-    @Resource
-    @Qualifier("chatCompressExecutor")
-    private Executor chatCompressExecutor;
 
     //压缩历史记录临界点
     public static final int THRESHOLD_OF_COMPRESS = 10;
@@ -281,10 +273,7 @@ public class ChatHistoryServiceImpl extends ServiceImpl<ChatHistoryMapper, ChatH
                             chatHistory.getMessageType() + ":" + chatHistory.getMessage())
                     .collect(Collectors.joining("\n"));
             AiCodeGeneratorService aiCodeGeneratorService = aiCodeGeneratorServiceFactory.getAiCodeGeneratorService(0L, CodeGenTypeEnum.COMPRESS);
-            List<String> chunks = aiCodeGeneratorService.generateCompressCode(chatHistories)
-                    .collectList()
-                    .block(Duration.ofMinutes(10));
-            String aiMessage = chunks == null ? "" : String.join("", chunks);
+            String aiMessage = aiCodeGeneratorService.generateCompressCode(chatHistories);
             if (StrUtil.isBlank(aiMessage)) {
                 log.warn("compressChatHistory: 模型输出为空 appId={}", appId);
                 return;

@@ -7,6 +7,7 @@ import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.model.enums.CodeGenTypeEnum;
 import com.happycat.cataicodemother.service.ChatHistoryService;
+import com.happycat.cataicodemother.utils.SpringContextUtil;
 import dev.langchain4j.community.store.memory.chat.redis.RedisChatMemoryStore;
 import dev.langchain4j.data.message.ToolExecutionResultMessage;
 import dev.langchain4j.memory.chat.MessageWindowChatMemory;
@@ -30,14 +31,8 @@ import java.time.Duration;
 @Slf4j
 public class AiCodeGeneratorServiceFactory {
 
-    @Resource
+    @Resource(name = "openAiChatModel")
     private ChatModel chatModel;
-
-    @Resource
-    private StreamingChatModel openAiStreamingChatModel;
-
-    @Resource
-    private StreamingChatModel reasoningStreamChatMode;
 
     @Resource
     private RedisChatMemoryStore redisChatMemoryStore;
@@ -78,17 +73,23 @@ public class AiCodeGeneratorServiceFactory {
                 .build();
         chatHistoryService.loadChatHistoryToMemory(appId, chatMemory, 20);
         return switch (codeGenTypeEnum) {
-            case COMPRESS -> AiServices.builder(AiCodeGeneratorService.class)
-                    .chatModel(chatModel)
-                    .streamingChatModel(openAiStreamingChatModel)
+            case COMPRESS -> {
+                ChatModel compressingChatModel = SpringContextUtil.getBean("compressingChatModelPrototype", ChatModel.class);
+                yield AiServices.builder(AiCodeGeneratorService.class)
+                    .chatModel(compressingChatModel)
                     .build();
-            case HTML, MULTI_FILE-> AiServices.builder(AiCodeGeneratorService.class)
+            }
+            case HTML, MULTI_FILE-> {
+                StreamingChatModel openAiStreamingChatModel = SpringContextUtil.getBean("streamingChatModelPrototype", StreamingChatModel.class); 
+                yield AiServices.builder(AiCodeGeneratorService.class)
                     .chatMemory(chatMemory)
                     .chatModel(chatModel)
                     .streamingChatModel(openAiStreamingChatModel)
                     .build();
-            case VUE_PROJECT -> AiServices.builder(AiCodeGeneratorService.class)
-                    .chatModel(chatModel)
+            }
+            case VUE_PROJECT -> {
+                StreamingChatModel reasoningStreamChatMode = SpringContextUtil.getBean("reasoningStreamingChatModelPrototype", StreamingChatModel.class);
+                yield AiServices.builder(AiCodeGeneratorService.class)
                     .streamingChatModel(reasoningStreamChatMode)
                     .chatMemoryProvider(memoryId -> chatMemory)
                     .tools(toolManager.getAllTools())
@@ -96,6 +97,7 @@ public class AiCodeGeneratorServiceFactory {
                             toolExecutionRequest, "ERROR: there is no such tool called " + toolExecutionRequest.name()
                     ))
                     .build();
+            }
             default -> throw new IllegalArgumentException("不支持的代码生成类型: " + codeGenTypeEnum);
         };
     }

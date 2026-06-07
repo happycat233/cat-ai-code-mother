@@ -52,7 +52,7 @@ public interface AiCodeGeneratorService {
      * @return 压缩后的代码
      */
     @SystemMessage(fromResource = "prompt/conversation-memory-compress-system-prompt.txt")
-    Flux<String> generateCompressCode(String chatHistory);
+    String generateCompressCode(String chatHistory);
 
     /**
      * 生成 Vue 项目代码（流式）
