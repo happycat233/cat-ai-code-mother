@@ -25,6 +25,7 @@ import com.happycat.cataicodemother.model.vo.user.UserVO;
 import com.happycat.cataicodemother.service.ChatHistoryService;
 import com.happycat.cataicodemother.service.ScreenShotService;
 import com.happycat.cataicodemother.service.UserService;
+import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.spring.service.impl.ServiceImpl;
 import com.happycat.cataicodemother.model.entity.App;
@@ -332,6 +333,23 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
             boolean update = this.updateById(app);
             ThrowUtils.throwIf(!update, ErrorCode.SYSTEM_ERROR, "更新应用封面失败");
         });
+    }
+
+    @Override
+    public Page<AppVO> listGoodAppVOByPage(AppQueryRequest appQueryRequest) {
+        appQueryRequest.normalizeForGoodAppQuery();
+        long pageNum = appQueryRequest.getPageNum();
+        long pageSize = appQueryRequest.getPageSize();
+        // 限制每页最多 20 个
+        ThrowUtils.throwIf(pageSize > 20, ErrorCode.PARAMS_ERROR, "每页最多查询 20 个应用");
+        QueryWrapper queryWrapper = this.getQueryWrapper(appQueryRequest);
+        // 分页查询
+        Page<App> appPage = this.page(Page.of(pageNum, pageSize), queryWrapper);
+        // 数据封装
+        Page<AppVO> appVOPage = new Page<>(pageNum, pageSize, appPage.getTotalRow());
+        List<AppVO> appVOList = this.getAppVOList(appPage.getRecords());
+        appVOPage.setRecords(appVOList);
+        return appVOPage;
     }
 
     /**

@@ -1,6 +1,7 @@
 package com.happycat.cataicodemother.model.dto.app;
 
 import com.happycat.cataicodemother.common.PageRequest;
+import com.happycat.cataicodemother.constant.AppConstant;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -51,4 +52,17 @@ public class AppQueryRequest extends PageRequest implements Serializable {
     private Long userId;
 
     private static final long serialVersionUID = 1L;
+
+    /**
+     * 归一化精选应用列表查询参数，保证相同语义请求生成相同缓存 key
+     */
+    public void normalizeForGoodAppQuery() {
+        if (this.getPageNum() <= 0) {
+            this.setPageNum(1);
+        }
+        if (this.getPageSize() <= 0) {
+            this.setPageSize(10);
+        }
+        this.setPriority(AppConstant.GOOD_APP_PRIORITY);
+    }
 }

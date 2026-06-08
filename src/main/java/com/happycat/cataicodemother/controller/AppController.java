@@ -1,6 +1,7 @@
 package com.happycat.cataicodemother.controller;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.lang.TypeReference;
 import cn.hutool.core.util.StrUtil;
 import cn.hutool.json.JSONUtil;
 import com.happycat.cataicodemother.annotation.AuthCheck;
@@ -17,6 +18,7 @@ import com.happycat.cataicodemother.model.entity.User;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
 import com.happycat.cataicodemother.service.ProjectDownloadService;
 import com.happycat.cataicodemother.service.UserService;
+import com.happycat.cataicodemother.utils.CacheClient;
 import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import jakarta.annotation.Resource;
@@ -35,6 +37,7 @@ import java.io.File;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 应用 控制层。
@@ -54,6 +57,13 @@ public class AppController {
 
     @Resource
     private ProjectDownloadService projectDownloadService;
+
+    @Resource
+    private CacheClient cacheClient;
+
+    private static final String CACHE_PREFIX = "good_app:";
+
+    private static final TypeReference<Page<AppVO>> GOOD_APP_PAGE_TYPE = new TypeReference<>() {};
 
     /**
      * 下载应用代码
@@ -214,20 +224,8 @@ public class AppController {
     @PostMapping("/good/list/page/vo")
     public BaseResponse<Page<AppVO>> listGoodAppVOByPage(@RequestBody AppQueryRequest appQueryRequest) {
         ThrowUtils.throwIf(appQueryRequest == null, ErrorCode.PARAMS_ERROR);
-        // 校验并修正分页参数
-        long pageNum = appQueryRequest.getPageNum() <= 0 ? 1 : appQueryRequest.getPageNum();
-        long pageSize = appQueryRequest.getPageSize() <= 0 ? 10 : appQueryRequest.getPageSize();
-        // 限制每页最多 20 个
-        ThrowUtils.throwIf(pageSize > 20, ErrorCode.PARAMS_ERROR, "每页最多查询 20 个应用");
-        // 只查询精选的应用
-        appQueryRequest.setPriority(AppConstant.GOOD_APP_PRIORITY);
-        QueryWrapper queryWrapper = appService.getQueryWrapper(appQueryRequest);
-        // 分页查询
-        Page<App> appPage = appService.page(Page.of(pageNum, pageSize), queryWrapper);
-        // 数据封装
-        Page<AppVO> appVOPage = new Page<>(pageNum, pageSize, appPage.getTotalRow());
-        List<AppVO> appVOList = appService.getAppVOList(appPage.getRecords());
-        appVOPage.setRecords(appVOList);
+        appQueryRequest.normalizeForGoodAppQuery();
+        Page<AppVO> appVOPage = cacheClient.queryWithPassThrough(appQueryRequest, CACHE_PREFIX, GOOD_APP_PAGE_TYPE, appService::listGoodAppVOByPage, 5L, TimeUnit.MINUTES);
         return ResultUtils.success(appVOPage);
     }
 

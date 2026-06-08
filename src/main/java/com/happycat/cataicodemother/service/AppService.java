@@ -4,6 +4,7 @@ import com.happycat.cataicodemother.model.dto.app.AppAddRequest;
 import com.happycat.cataicodemother.model.dto.app.AppQueryRequest;
 import com.happycat.cataicodemother.model.entity.User;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
+import com.mybatisflex.core.paginate.Page;
 import com.mybatisflex.core.query.QueryWrapper;
 import com.mybatisflex.core.service.IService;
 import com.happycat.cataicodemother.model.entity.App;
@@ -63,4 +64,11 @@ public interface AppService extends IService<App> {
      * @param appDeployUrl 部署url
      */
     void generateAppScreenshotAsync(Long appId, String appDeployUrl);
+
+    /**
+     * 分页获取推荐应用
+     * @param appQueryRequest 查询条件
+     * @return 推荐精选分页
+     */
+    Page<AppVO> listGoodAppVOByPage(AppQueryRequest appQueryRequest);
 }
