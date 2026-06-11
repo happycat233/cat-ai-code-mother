@@ -14,6 +14,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
+import reactor.core.scheduler.Schedulers;
 
 import java.io.File;
 import java.util.HashSet;
@@ -58,14 +59,24 @@ public class JsonMessageStreamHandler extends BaseStreamHandler{
                     return handleJsonMessageChunk(chunk, chatHistoryStringBuilder, seenToolIds);
                 })
                 .filter(StrUtil::isNotEmpty) // 过滤空字串
-                .doOnComplete(() -> {
-                    // 流式响应完成后，添加 AI 消息到对话历史
-                    String aiResponse = chatHistoryStringBuilder.toString();
-                    chatHistoryService.saveChatHistory(appId, aiResponse, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
-                    //异步构造Vue项目
-                    String projectPath = CODE_OUTPUT_ROOT_DIR + File.separator +"vue_project_" + appId;
-                    vueProjectBuilder.buildProjectAsync(projectPath);
-                })
+                .concatWith(
+                    Flux.<String>create(sink -> {
+                        try {
+                            // 保存 AI 回复到对话历史
+                            String aiResponse = chatHistoryStringBuilder.toString();
+                            chatHistoryService.saveChatHistory(appId, aiResponse, ChatHistoryMessageTypeEnum.AI.getValue(), loginUser.getId());
+                            // 同步构建 Vue 项目，每步推送到 SSE 流
+                            String projectPath = CODE_OUTPUT_ROOT_DIR + File.separator + "vue_project_" + appId;
+                            vueProjectBuilder.buildProjectWithProgress(projectPath,
+                                    sink::next);
+                            sink.complete();
+                        } catch (Exception e) {
+                            log.error("构建异常: {}", e.getMessage(), e);
+                            sink.next("\n\n❌ 构建异常: " + e.getMessage() + "\n\n");
+                            sink.complete();
+                        }
+                    }).subscribeOn(Schedulers.boundedElastic())
+                )
                 .doOnError(error -> {
                     // 如果AI回复失败，也要记录错误消息
                     String errorMessage = "AI回复失败: " + error.getMessage();

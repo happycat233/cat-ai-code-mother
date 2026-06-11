@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 
 import java.io.File;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 import static cn.hutool.core.io.FileUtil.isWindows;
 
@@ -72,6 +73,48 @@ public class VueProjectBuilder {
         }
         log.info("Vue 项目构建成功，dist 目录: {}", distDir.getAbsolutePath());
         return true;
+    }
+
+    /**
+     * 带进度推送的构建（用于 SSE 流式反馈）
+     *
+     * @param projectPath 项目根目录路径
+     * @param onProgress  每完成一步调用一次，传入 Markdown 格式的进度消息
+     */
+    public void buildProjectWithProgress(String projectPath, Consumer<String> onProgress) {
+        File projectDir = new File(projectPath);
+        if (!projectDir.exists() || !projectDir.isDirectory()) {
+            onProgress.accept("❌ 项目目录不存在: " + projectPath + "\n\n");
+            return;
+        }
+        File packageJson = new File(projectDir, "package.json");
+        if (!packageJson.exists()) {
+            onProgress.accept("❌ 未找到 package.json 文件\n\n");
+            return;
+        }
+
+        onProgress.accept("\n\n📦 **开始构建项目...**\n\n");
+
+        onProgress.accept("⏳ 正在安装 npm 依赖，可能需要几分钟...\n\n");
+        if (!executeNpmInstall(projectDir)) {
+            onProgress.accept("❌ npm 依赖安装失败，请检查 package.json 和网络连接\n\n");
+            return;
+        }
+        onProgress.accept("✅ npm 依赖安装完成\n\n");
+
+        onProgress.accept("⏳ 正在打包项目 (npm run build)...\n\n");
+        if (!executeNpmBuild(projectDir)) {
+            onProgress.accept("❌ 项目打包失败，请检查构建配置\n\n");
+            return;
+        }
+        onProgress.accept("✅ 项目打包完成\n\n");
+
+        File distDir = new File(projectDir, "dist");
+        if (!distDir.exists()) {
+            onProgress.accept("❌ 构建完成但 dist 目录未生成\n\n");
+            return;
+        }
+        onProgress.accept("✅ **项目构建成功！** 可以在右侧预览\n\n");
     }
 
     /**
