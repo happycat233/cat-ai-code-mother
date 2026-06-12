@@ -16,6 +16,8 @@ import com.happycat.cataicodemother.exception.ThrowUtils;
 import com.happycat.cataicodemother.model.dto.app.*;
 import com.happycat.cataicodemother.model.entity.User;
 import com.happycat.cataicodemother.model.vo.app.AppVO;
+import com.happycat.cataicodemother.ratelimiter.annotation.RateLimit;
+import com.happycat.cataicodemother.ratelimiter.enums.RateLimitType;
 import com.happycat.cataicodemother.service.ProjectDownloadService;
 import com.happycat.cataicodemother.service.UserService;
 import com.happycat.cataicodemother.utils.CacheClient;
@@ -322,6 +324,7 @@ public class AppController {
      * @return 生成结果流
      */
     @GetMapping(value = "/chat/gen/code", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @RateLimit(limitType = RateLimitType.USER, rate = 5, rateInterval = 60, message = "当前请求ai人数过多，请稍后重试！")
     public Flux<ServerSentEvent<String>> chatToGenCode(@RequestParam Long appId,
                                                        @RequestParam String message,
                                                        HttpServletRequest request) {
