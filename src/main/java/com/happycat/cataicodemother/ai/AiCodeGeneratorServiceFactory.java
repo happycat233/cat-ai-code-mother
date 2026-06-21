@@ -88,6 +88,7 @@ public class AiCodeGeneratorServiceFactory {
                         .chatModel(chatModel)
                         .streamingChatModel(openAiStreamingChatModel)
                         .inputGuardrails(new PromptSafetyInputGuardrail())  //添加输入护轨
+//                        .outputGuardrails(new RetryOutputGuardrail())   //添加输出护轨
                         .build();
             }
             case VUE_PROJECT -> {
@@ -99,7 +100,9 @@ public class AiCodeGeneratorServiceFactory {
                         .hallucinatedToolNameStrategy(toolExecutionRequest -> ToolExecutionResultMessage.from(
                                 toolExecutionRequest, "ERROR: there is no such tool called " + toolExecutionRequest.name()
                         ))
+                        .maxSequentialToolsInvocations(50)  //最高调用50次工具
                         .inputGuardrails(new PromptSafetyInputGuardrail())
+//                        .outputGuardrails(new RetryOutputGuardrail())
                         .build();
             }
             default -> throw new IllegalArgumentException("不支持的代码生成类型: " + codeGenTypeEnum);
