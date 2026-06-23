@@ -7,7 +7,6 @@ import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
 import com.happycat.cataicodemother.ai.AiCodeGenTypeRoutingService;
 import com.happycat.cataicodemother.ai.AiCodeGenTypeRoutingServiceFactory;
-import com.happycat.cataicodemother.constant.AppConstant;
 import com.happycat.cataicodemother.core.AiCodeGeneratorFacade;
 import com.happycat.cataicodemother.core.builder.VueProjectBuilder;
 import com.happycat.cataicodemother.core.handler.StreamHandlerExecutor;
@@ -33,6 +32,7 @@ import com.happycat.cataicodemother.mapper.AppMapper;
 import com.happycat.cataicodemother.service.AppService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 
@@ -79,6 +79,9 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
 
     @Resource
     private ProjectCodeCache projectCodeCache;
+
+    @Value("${code.deploy-host:http://localhost}")
+    private String deployHost;
 
     /**
      * 获取应用脱敏信息
@@ -309,7 +312,7 @@ public class AppServiceImpl extends ServiceImpl<AppMapper, App> implements AppSe
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "更新部署信息失败");
         }
         //构建应用访问 URL
-        String appDeployUrl = String.format("%s/%s/", AppConstant.CODE_DEPLOY_HOST, deployKey);
+        String appDeployUrl = String.format("%s/%s/", deployHost, deployKey);
         //异步生成截图并更新应用封面
         generateAppScreenshotAsync(appId, appDeployUrl);
         return appDeployUrl;
