@@ -43,7 +43,7 @@
       <!-- 左侧对话区域 -->
       <div class="chat-section">
         <!-- 消息列表 -->
-        <div class="messages-container" ref="messagesContainer">
+        <div class="messages-container" ref="messagesContainer" @scroll="onMessagesScroll" @wheel="onMessagesWheel">
           <!-- 加载更多历史消息 -->
           <div v-if="hasMoreHistory" class="load-more-container">
             <a-button type="link" @click="loadMoreHistory" :loading="loadingHistory" size="small">
@@ -77,6 +77,22 @@
             </div>
           </div>
         </div>
+
+        <!-- 回到底部浮动按钮（用户上滚阅读历史时出现） -->
+        <transition name="scroll-btn-fade">
+          <a-button
+            v-if="showScrollButton"
+            class="scroll-to-bottom-btn"
+            type="primary"
+            shape="circle"
+            size="small"
+            @click="scrollToBottomForce"
+          >
+            <template #icon>
+              <DownOutlined />
+            </template>
+          </a-button>
+        </transition>
 
         <!-- 选中元素信息（可视化编辑模式下点元素后展示） -->
         <a-alert
@@ -246,6 +262,7 @@ import {
   EditOutlined,
   RobotOutlined,
   DownloadOutlined,
+  DownOutlined,
 } from '@ant-design/icons-vue'
 
 const route = useRoute()
@@ -283,6 +300,16 @@ const previewReady = ref(false)
 const deploying = ref(false)
 const deployModalVisible = ref(false)
 const deployUrl = ref('')
+
+// 滚动相关
+const showScrollButton = ref(false)
+const autoFollow = ref(true) // 用户是否希望自动跟随流式输出
+let lastProgrammaticScrollTop = -1 // 程序化滚动后的 scrollTop，用于区分用户/程序化滚动
+let lastScrollHeight = 0 // 上次的 scrollHeight，用于识别 DOM 增长触发的滚动事件
+
+// 组件卸载清理：跟踪活跃的 EventSource 和定时器
+let activeEventSource: EventSource | null = null
+let doneTimerId: ReturnType<typeof setTimeout> | null = null
 
 // 下载代码相关
 const downloading = ref(false)
@@ -413,7 +440,7 @@ const sendInitialMessage = async (prompt: string) => {
   })
 
   await nextTick()
-  scrollToBottom()
+  scrollToBottomForce()
 
   isGenerating.value = true
   await generateCode(prompt, aiMessageIndex)
@@ -461,7 +488,7 @@ const sendMessage = async () => {
   })
 
   await nextTick()
-  scrollToBottom()
+  scrollToBottomForce()
 
   isGenerating.value = true
   await generateCode(userMessage, aiMessageIndex)
@@ -471,6 +498,11 @@ const sendMessage = async () => {
 const generateCode = async (userMessage: string, aiMessageIndex: number) => {
   let eventSource: EventSource | null = null
   let streamCompleted = false
+  let reconnectAttempts = 0 // 跟踪瞬断重连次数
+
+  // 记录供 onUnmounted 清理
+  activeEventSource = null
+  if (doneTimerId) { clearTimeout(doneTimerId); doneTimerId = null }
 
   try {
     const baseURL = request.defaults.baseURL || API_BASE_URL
@@ -483,8 +515,19 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
     eventSource = new EventSource(url, {
       withCredentials: true,
     })
+    activeEventSource = eventSource
 
-    let fullContent = ''
+    // rAF 节流：缓冲 SSE 增量，每帧最多更新一次 DOM，避免高频 markdown 渲染卡死
+    let pendingContent = ''
+    let rafScheduled = false
+    let rafId = 0
+
+    const flushContent = () => {
+      messages.value[aiMessageIndex].content = pendingContent
+      messages.value[aiMessageIndex].loading = false
+      smartScrollToBottom()
+      rafScheduled = false
+    }
 
     // 接收每段流式增量
     eventSource.onmessage = function (event) {
@@ -493,14 +536,15 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
         const parsed = JSON.parse(event.data)
         const content = parsed.d
         if (content !== undefined && content !== null) {
-          fullContent += content
-          messages.value[aiMessageIndex].content = fullContent
-          messages.value[aiMessageIndex].loading = false
-          scrollToBottom()
+          pendingContent += content
+          if (!rafScheduled) {
+            rafScheduled = true
+            rafId = requestAnimationFrame(flushContent)
+          }
         }
       } catch (error) {
-        console.error('解析消息失败:', error)
-        handleError(error, aiMessageIndex)
+        // 单条坏消息不终止整条流，跳过继续
+        console.error('解析消息失败，跳过该条:', error)
       }
     }
 
@@ -508,10 +552,22 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
     eventSource.addEventListener('done', function () {
       if (streamCompleted) return
       streamCompleted = true
+      // 取消待处理的 rAF 并立即 flush 最后一批内容
+      if (rafScheduled) {
+        cancelAnimationFrame(rafId)
+        rafScheduled = false
+      }
+      if (pendingContent) {
+        messages.value[aiMessageIndex].content = pendingContent
+        messages.value[aiMessageIndex].loading = false
+      }
+      scrollToBottomForce()
       isGenerating.value = false
       eventSource?.close()
+      activeEventSource = null
       // 后端写盘可能还没完，延迟拉一次最新状态
-      setTimeout(async () => {
+      doneTimerId = setTimeout(async () => {
+        doneTimerId = null
         await fetchAppInfo()
         updatePreview()
       }, 1000)
@@ -521,30 +577,54 @@ const generateCode = async (userMessage: string, aiMessageIndex: number) => {
     eventSource.addEventListener('business-error', function (event: MessageEvent) {
       if (streamCompleted) return
       try {
+        // 取消待处理的 rAF，不再渲染缓冲内容
+        if (rafScheduled) {
+          cancelAnimationFrame(rafId)
+          rafScheduled = false
+        }
         const errorData = JSON.parse(event.data)
         console.error('SSE 业务错误事件:', errorData)
         const errorMessage = errorData.message || '生成过程中出现错误'
         messages.value[aiMessageIndex].content = `❌ ${errorMessage}`
         messages.value[aiMessageIndex].loading = false
+        scrollToBottomForce()
         message.error(errorMessage)
         streamCompleted = true
         isGenerating.value = false
         eventSource?.close()
+        activeEventSource = null
       } catch (parseError) {
         console.error('解析错误事件失败:', parseError, '原始数据:', event.data)
         handleError(new Error('服务器返回错误'), aiMessageIndex)
       }
     })
 
-    // 连接错误：区分正常关闭 vs 真实异常
+    // 连接错误：区分瞬断（允许重连一次）vs 真实异常
     eventSource.onerror = function () {
       if (streamCompleted || !isGenerating.value) return
-      // CONNECTING 状态多半是正常关闭后浏览器尝试重连，按已结束处理
+      // CONNECTING：连接断开，EventSource 将自动重连
       if (eventSource?.readyState === EventSource.CONNECTING) {
+        reconnectAttempts++
+        if (reconnectAttempts === 1) {
+          // 首次瞬断，让 EventSource 自动重连，不做干预
+          return
+        }
+        // 重连也失败了，放弃
+        if (rafScheduled) {
+          cancelAnimationFrame(rafId)
+          rafScheduled = false
+        }
         streamCompleted = true
+        if (pendingContent) {
+          messages.value[aiMessageIndex].content = pendingContent
+          messages.value[aiMessageIndex].loading = false
+        }
+        scrollToBottomForce()
         isGenerating.value = false
         eventSource?.close()
-        setTimeout(async () => {
+        activeEventSource = null
+        doneTimerId = setTimeout(async () => {
+          doneTimerId = null
           await fetchAppInfo()
           updatePreview()
         }, 1000)
@@ -563,6 +643,7 @@ const handleError = (error: unknown, aiMessageIndex: number) => {
   console.error('生成代码失败：', error)
   messages.value[aiMessageIndex].content = '抱歉，生成过程中出现了错误，请重试。'
   messages.value[aiMessageIndex].loading = false
+  showScrollButton.value = false
   message.error('生成失败，请重试')
   isGenerating.value = false
 }
@@ -580,11 +661,56 @@ const updatePreview = () => {
   }
 }
 
-const scrollToBottom = () => {
-  if (messagesContainer.value) {
-    messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
+// 用户滚轮上滚 → 明确意图停止跟随
+// Firefox 鼠标滚轮默认 deltaMode=1（行模式），Chrome/Safari 是 deltaMode=0（像素模式）
+const onMessagesWheel = (e: WheelEvent) => {
+  const threshold = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? -1 : -5
+  if (e.deltaY < threshold) {
+    autoFollow.value = false
   }
 }
+
+// 监听滚动事件：通过对比上次程序化滚动位置来区分用户滚动 vs 程序化/DOM增长滚动
+const onMessagesScroll = () => {
+  const el = messagesContainer.value
+  if (!el) return
+  // 程序化滚动到的那一帧：scrollTop 与预期值吻合，跳过
+  if (Math.abs(el.scrollTop - lastProgrammaticScrollTop) <= 2) return
+  // DOM 增长（Vue patch 后 scrollHeight 变大但 scrollTop 没变）：跳过
+  if (el.scrollHeight !== lastScrollHeight) {
+    lastScrollHeight = el.scrollHeight
+    return
+  }
+  // 用户发起的滚动
+  const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight
+  if (distanceFromBottom <= 10) {
+    autoFollow.value = true
+    showScrollButton.value = false
+  } else {
+    autoFollow.value = false
+  }
+}
+
+// 程序化滚动到底部（记录预期位置以供 onMessagesScroll 识别）
+const doScrollToBottom = (force: boolean) => {
+  const el = messagesContainer.value
+  if (!el) return
+  if (force) autoFollow.value = true
+  if (!autoFollow.value && !force) {
+    showScrollButton.value = true
+    return
+  }
+  lastScrollHeight = el.scrollHeight
+  lastProgrammaticScrollTop = Math.max(0, el.scrollHeight - el.clientHeight)
+  el.scrollTop = el.scrollHeight
+  showScrollButton.value = false
+}
+
+// 智能滚动：流式输出中每帧调用，仅当 autoFollow 时跟随
+const smartScrollToBottom = () => doScrollToBottom(false)
+
+// 强制滚动到底部（流式结束 / 用户点击回底按钮时调用）
+const scrollToBottomForce = () => doScrollToBottom(true)
 
 // 部署应用：成功后弹出复制链接的 modal
 const deployApp = async () => {
@@ -738,11 +864,20 @@ const handleWindowMessage = (event: MessageEvent) => {
 onMounted(() => {
   fetchAppInfo()
   window.addEventListener('message', handleWindowMessage)
+  if (messagesContainer.value) {
+    lastScrollHeight = messagesContainer.value.scrollHeight
+  }
 })
 
-// 卸载时清理监听器，避免页面来回切换累积监听
+// 卸载时清理监听器、SSE 连接、定时器，避免页面切换后残留副作用
 onUnmounted(() => {
   window.removeEventListener('message', handleWindowMessage)
+  activeEventSource?.close()
+  activeEventSource = null
+  if (doneTimerId) {
+    clearTimeout(doneTimerId)
+    doneTimerId = null
+  }
 })
 </script>
 
@@ -802,6 +937,7 @@ onUnmounted(() => {
 
 /* 左侧对话区 */
 .chat-section {
+  position: relative;
   flex: 2;
   min-height: 0;
   display: flex;
@@ -818,7 +954,25 @@ onUnmounted(() => {
   min-height: 0;
   padding: 16px;
   overflow-y: auto;
-  scroll-behavior: smooth;
+}
+
+/* 回到底部浮动按钮 */
+.scroll-to-bottom-btn {
+  position: absolute;
+  bottom: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+
+.scroll-btn-fade-enter-active,
+.scroll-btn-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.scroll-btn-fade-enter-from,
+.scroll-btn-fade-leave-to {
+  opacity: 0;
 }
 
 .message-item {
