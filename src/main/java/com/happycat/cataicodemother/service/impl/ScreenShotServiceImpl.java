@@ -7,7 +7,7 @@ import com.happycat.cataicodemother.exception.ErrorCode;
 import com.happycat.cataicodemother.exception.ThrowUtils;
 import com.happycat.cataicodemother.manage.CosManager;
 import com.happycat.cataicodemother.service.ScreenShotService;
-import com.happycat.cataicodemother.utils.WebScreenshotUtils;
+import com.happycat.cataicodemother.utils.screenshot.WebScreenshotUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

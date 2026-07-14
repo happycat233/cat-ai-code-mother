@@ -1,4 +1,4 @@
-package com.happycat.cataicodemother.utils;
+package com.happycat.cataicodemother.utils.screenshot;
 
 import cn.hutool.core.img.ImgUtil;
 import cn.hutool.core.io.FileUtil;
@@ -7,7 +7,6 @@ import cn.hutool.core.util.StrUtil;
 import com.happycat.cataicodemother.config.ScreenshotProperties;
 import com.happycat.cataicodemother.exception.BusinessException;
 import com.happycat.cataicodemother.exception.ErrorCode;
-import com.happycat.cataicodemother.utils.screenshot.WebDriverPool;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.openqa.selenium.JavascriptExecutor;

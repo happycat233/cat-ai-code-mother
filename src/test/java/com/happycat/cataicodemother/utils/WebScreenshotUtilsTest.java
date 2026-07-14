@@ -1,5 +1,6 @@
 package com.happycat.cataicodemother.utils;
 
+import com.happycat.cataicodemother.utils.screenshot.WebScreenshotUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Assertions;
