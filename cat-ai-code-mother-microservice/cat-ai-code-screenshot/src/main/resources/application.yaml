@@ -1,6 +1,8 @@
 spring:
   application:
     name: cat-ai-code-screenshot
+  profiles:
+    active: local
 server:
   port: 8127
   servlet:
@@ -32,3 +34,15 @@ screenshot:
     implicit-wait-seconds: 10
     extra-wait-millis: 2000
     ready-state-timeout-seconds: 10
+# Dubbo
+dubbo:
+  registry:
+    address: nacos://127.0.0.1:8848?username=nacos&password=nacos
+    register-mode: instance
+  protocol:
+    name: tri
+    port: 50052
+  consumer:
+    timeout: 120000
+  provider:
+    timeout: 120000
