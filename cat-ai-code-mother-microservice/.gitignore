@@ -1,0 +1,57 @@
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### CUSTOM ###
+# 本地配置（含数据库密码、AI Key 等敏感信息，禁止提交）
+application-local.yaml
+application-local.yml
+application-prod.yaml
+application-prod.yml
+application-dev.yaml
+application-dev.yml
+# 环境变量文件
+.env
+.env.*
+!.env.example
+# 前端环境变量（仅含 API 地址等非敏感配置，需要提交；本地覆盖请用 .env.local）
+!cat-ai-code-mother-frontend/.env.development
+!cat-ai-code-mother-frontend/.env.production
+# 临时目录与生成产物
+tmp
+tmp/
+logs/
+*.log
+# 系统文件
+.DS_Store
+Thumbs.db
