@@ -1,15 +1,20 @@
-
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## 项目概述
 
-HappyCat AI 零代码应用生成平台。用户通过自然语言对话生成可部署的网页应用，支持 HTML 单文件、原生多文件 (HTML/CSS/JS)、Vue 工程三种生成模式。后端基于 Spring Boot 3 + LangChain4j + LangGraph4j，前端基于 Vue 3 + Ant Design Vue 4。
+HappyCat AI 零代码应用生成平台。用户通过自然语言对话生成可部署的网页应用，支持 HTML 单文件、原生多文件 (HTML/CSS/JS)、Vue 工程三种生成模式。
+
+项目正处于**微服务改造**过程中，同时存在两套后端代码：
+- **单体版本** (`src/`)：原有 Spring Boot 3 单体，功能完整，当前仍在运行
+- **微服务版本** (`cat-ai-code-mother-microservice/`)：基于 Dubbo + Nacos 拆分为 7 个模块，API 层基本完成，LangGraph4j 工作流尚未迁移
+
+前端基于 Vue 3 + Ant Design Vue 4，不变。
 
 ## 构建与运行
 
-### 后端 (Spring Boot 3 + Java 21)
+### 单体后端 (Spring Boot 3 + Java 21)
 
 ```bash
 # 编译（跳过测试）
@@ -22,6 +27,25 @@ HappyCat AI 零代码应用生成平台。用户通过自然语言对话生成�
 ./mvnw spring-boot:run
 
 # 启动前需配置：复制 application-local.yaml.example → application-local.yaml，填入数据库密码和 AI API Key
+```
+
+### 微服务后端 (Spring Boot 3.5.3 + Dubbo 3.3 + Nacos)
+
+```bash
+cd cat-ai-code-mother-microservice
+
+# 编译所有模块
+mvn compile -DskipTests
+
+# 启动顺序（每个终端单独启动）：
+# 1. Nacos（需预先启动，默认 127.0.0.1:8848）
+# 2. 基础服务
+mvn -pl cat-ai-code-user spring-boot:run          # 端口 8124，Dubbo 50051
+mvn -pl cat-ai-code-screenshot spring-boot:run     # 端口 8127，Dubbo 50052
+# 3. 核心服务
+mvn -pl cat-ai-code-app spring-boot:run            # 端口 8125，Dubbo 50053
+
+# 启动前需在各模块的 application-local.yaml 中配置数据库密码和 AI API Key
 ```
 
 ### 前端 (Vue 3 + Vite)
@@ -49,13 +73,40 @@ npm run openapi2ts
 
 ## 技术栈
 
-- **后端**: Spring Boot 3.5.14, MyBatis-Flex 1.11, MySQL (JDBC), Redis (Spring Session + 缓存 + Redisson 限流), LangChain4j 1.1.0, LangGraph4j 1.6.0-rc2, Selenium 4.33, 腾讯云 COS, 阿里云 DashScope, Pexels API
-- **前端**: Vue 3.5, Ant Design Vue 4.x, Pinia, Vue Router 4, Vite 7, Axios, @umijs/openapi (从 OpenAPI 文档自动生成 TS 请求代码)
+- **后端（单体）**: Spring Boot 3.5.14, MyBatis-Flex 1.11, MySQL (JDBC), Redis (Spring Session + 缓存 + Redisson 限流), LangChain4j 1.1.0, LangGraph4j 1.6.0-rc2, Selenium 4.33, 腾讯云 COS, 阿里云 DashScope, Pexels API
+- **后端（微服务）**: Spring Boot 3.5.3, Spring Cloud Alibaba 2023.0.1.0, Apache Dubbo 3.3.0 (triple 协议), Nacos 注册中心, MyBatis-Flex, Redis Session 共享, LangChain4j 1.1.0
+- **前端**: Vue 3.5, Ant Design Vue 4.x, Pinia, Vue Router 4, Vite 7, Axios, @umijs/openapi
 - **工具**: Lombok, Hutool 5.8, Caffeine 本地缓存, Commons Pool2 (WebDriver 池)
 
 ## 项目架构
 
-### 后端
+### 微服务模块总览 (`cat-ai-code-mother-microservice/`)
+
+```
+cat-ai-code-mother-microservice/
+├── cat-ai-code-common/      # 共享基础设施：异常/常量/工具/COS/CORS/缓存
+├── cat-ai-code-model/       # 数据模型：Entity/DTO/VO/枚举（无业务逻辑）
+├── cat-ai-code-client/      # Dubbo RPC 接口定义（InnerUserService, InnerScreenshotService）
+├── cat-ai-code-ai/          # AI 集成库：LangChain4j 服务/配置/工具/护轨/驯化源码
+├── cat-ai-code-user/        # 用户服务（端口 8124，Dubbo 50051）：注册/登录/管理
+├── cat-ai-code-screenshot/  # 截图服务（端口 8127，Dubbo 50052）：WebDriver 截图 + COS 上传
+└── cat-ai-code-app/         # 应用核心服务（端口 8125，Dubbo 50053）：SSE 流式生成/部署/限流
+```
+
+**模块依赖链**: `common ← model ← client ← ai ← app`, 同时 `client → user/screenshot (Dubbo)`。
+
+### Dubbo RPC 调用关系
+
+```
+cat-ai-code-app (consumer)
+    │  @DubboReference InnerUserService       → cat-ai-code-user (provider, @DubboService)
+    │  @DubboReference InnerScreenshotService → cat-ai-code-screenshot (provider, @DubboService)
+```
+
+- 注册中心: Nacos `127.0.0.1:8848`，triple 协议
+- Session 共享: 各服务共用 Redis session store，`InnerUserService.getLoginUser()` 直接从 `HttpServletRequest` 读取 session，无需跨服务 RPC
+
+### 单体后端目录结构 (`src/`)
 
 ```
 src/main/java/com/happycat/cataicodemother/
@@ -128,7 +179,7 @@ src/main/java/com/happycat/cataicodemother/
 │   └── GlobalExceptionHandler/BusinessException/ErrorCode.java
 ├── generator/
 │   └── Codegen.java         # MyBatis-Flex 代码生成器（从数据库表生成 Entity/Mapper/Service/Controller）
-├── langgraph4j/           # LangGraph4j 工作流（图编排 AI 流程）
+├── langgraph4j/           # LangGraph4j 工作流（图编排 AI 流程）⚠ 尚未迁移至微服务
 │   ├── CodeGenWorkflow.java          # 基础串行工作流
 │   ├── CodeGenConcurrentWorkflow.java # 并发图片收集工作流（Parallel Branch）
 │   ├── CodeGenSubgraphWorkflow.java   # 子图并发版本
@@ -182,7 +233,7 @@ src/main/java/com/happycat/cataicodemother/
 
 #### 驯化的 LangChain4j 源码
 
-`src/main/java/dev/langchain4j/` 下包含 8 个驯化的 LangChain4j 框架类，用于支持流式输出 + 工具调用的组合（原生框架不支持）：
+`src/main/java/dev/langchain4j/`（单体）和 `cat-ai-code-ai/src/main/java/dev/langchain4j/`（微服务）下包含 8 个驯化的 LangChain4j 框架类，用于支持流式输出 + 工具调用的组合（原生框架不支持）：
 
 - `model/openai/OpenAiStreamingChatModel.java` — 扩展：支持流式工具调用
 - `model/openai/OpenAiStreamingResponseBuilder.java` — 流式响应解析
@@ -229,14 +280,27 @@ cat-ai-code-mother-frontend/src/
 
 ## 关键架构决策
 
+### 微服务拆分策略
+
+从单体拆分为以下服务，按业务边界划分：
+- **cat-ai-code-user**：用户注册/登录/管理，独立部署
+- **cat-ai-code-screenshot**：网页截图 + COS 上传，WebDriver 池化管理
+- **cat-ai-code-app**：核心应用逻辑（代码生成/部署/对话），聚合 AI 生成 + 调用用户/截图服务
+- **cat-ai-code-ai**：纯库模块，封装 LangChain4j AI 服务，由 app 模块直接依赖
+- **cat-ai-code-client**：Dubbo RPC 接口定义，服务间契约
+- **cat-ai-code-common**：共享基础设施（异常/工具/常量/CORS）
+- **cat-ai-code-model**：数据模型（Entity/DTO/VO/枚举）
+
+**Session 共享**：各服务共用 Redis session store，`InnerUserService` 接口中 `getLoginUser()` 设计为 static 方法，在 consumer 端直接从 `HttpServletRequest` 读取 session，避免每次鉴权都跨服务 RPC。
+
 ### 多模型配置
 项目使用 4 个独立的 AI 模型实例，每种负责不同任务：
-- **streaming-chat-model** (`StreamingChatModelConfig`): HTML/MULTI_FILE 代码生成，prototype 作用域
-- **reasoning-streaming-chat-model** (`ReasoningStreamingChatModelConfig`): VUE_PROJECT 复杂代码生成 + 工具调用（如 DeepSeek-Reasoner）
+- **streaming-chat-model** (`StreamingChatModelConfig`): HTML/MULTI_FILE 代码生成，prototype 作用域，超时 120s
+- **reasoning-streaming-chat-model** (`ReasoningStreamingChatModelConfig`): VUE_PROJECT 复杂代码生成 + 工具调用（如 DeepSeek-Reasoner），超时 1200s
 - **routing-chat-model** (`RoutingAiModelConfig`): 根据用户需求分类选择生成类型
 - **compressing-chat-model** (`CompressingAiModelConfig`): 对话历史压缩
 
-所有模型均为 `@Scope("prototype")` 避免状态污染，通过 `SpringContextUtil.getBean()` 按需获取新实例。
+所有模型均为 `@Scope("prototype")` 避免状态污染，通过 `SpringContextUtil.getBean()` 按需获取新实例。在微服务版本中，这些配置位于 `cat-ai-code-ai` 模块，由 `cat-ai-code-app` 引入使用。
 
 ### 代码生成类型 (CodeGenTypeEnum)
 - `HTML`: 单文件 HTML 应用，PlainText → 解析 → 保存 index.html
@@ -255,7 +319,7 @@ cat-ai-code-mother-frontend/src/
 - 支持 Redis 认证：`RedisChatMemoryStoreConfig` 适配有用户名+密码的场景
 
 ### AI 系统提示词
-`src/main/resources/prompt/` 下 8 个系统提示词文件，由各自 AI 服务在构建时加载：
+`src/main/resources/prompt/`（单体）和 `cat-ai-code-ai/src/main/resources/prompt/`（微服务）下 8 个系统提示词文件：
 - `codegen-html-system-prompt.txt` / `codegen-multi-file-system-prompt.txt` / `codegen-vue-project-system-prompt.txt`
 - `codegen-routing-system-prompt.txt` — 代码生成类型智能路由
 - `conversation-memory-compress-system-prompt.txt` — 对话压缩
@@ -266,7 +330,7 @@ cat-ai-code-mother-frontend/src/
 VUE_PROJECT 部署时，`VueProjectBuilder.buildProject()` 通过 `SseEmitter` 将构建进度（install/build/error）推送到 `/api/project/build/stream/{appId}`。
 
 ### WebDriver 对象池
-`WebDriverPool` 基于 Commons Pool2 管理 Selenium WebDriver 实例，`WebDriverPooledObjectFactory` 负责实例的创建、验证、钝化、销毁。池配置见 `application.yaml` 的 `screenshot.pool.*`。
+`WebDriverPool` 基于 Commons Pool2 管理 Selenium WebDriver 实例，`WebDriverPooledObjectFactory` 负责实例的创建、验证、钝化、销毁。在微服务版本中，此功能独立为 `cat-ai-code-screenshot` 服务，通过 Dubbo 暴露 `InnerScreenshotService` 接口。池配置见 `application.yaml` 的 `screenshot.pool.*`。
 
 ### 分布式限流 (Rate Limiting)
 
@@ -312,11 +376,20 @@ VUE_PROJECT 部署时，`VueProjectBuilder.buildProject()` 通过 `SseEmitter` �
 
 ## 配置
 
+### 单体
 - **敏感配置**: 所有密钥（数据库密码、AI API Key、COS 密钥）放在 `application-local.yaml`，已 gitignore
 - **模板**: `application-local.yaml.example` 包含完整配置项
 - **生产配置**: `application-prod.yaml.example` — 生产环境模板（含 knife4j basic auth、code.deploy-host）
 - **数据库初始化**: `sql/create_table.sql`
 - **数据库迁移**: `sql/migrate_message_to_mediumtext.sql` — `chat_history.message` 从 TEXT 升级为 MEDIUMTEXT（承载 Vue 工程大代码）
+
+### 微服务
+- 各可运行模块（`cat-ai-code-app`, `cat-ai-code-user`, `cat-ai-code-screenshot`）有独立的 `application.yaml` 和 `application-local.yaml`
+- Dubbo 注册中心统一配置为 `nacos://127.0.0.1:8848`（用户名/密码: nacos/nacos）
+- 各服务使用独立的 Dubbo triple 端口（app:50053, user:50051, screenshot:50052）
+- 数据库和 Redis 连接信息在各模块分别配置（当前指向同一实例）
+
+### 通用
 - **AI 模型兼容**: 使用 OpenAI 兼容协议，可切换 DeepSeek / 通义千问 / 智谱 GLM 等
 - **框架级配置**: `langchain4j.open-ai.chat-model.max-retries: 3` 限制 OpenAI API 调用重试次数
 - **COS 云存储**: `cos.client.*`（host, secretId, secretKey, region, bucket）
